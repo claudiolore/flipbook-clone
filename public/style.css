@@ -106,8 +106,12 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .canvas-area {
   position: relative;
   aspect-ratio: var(--page-ar, 16 / 9);
-  max-height: 78vh;
-  width: 100%;
+  /* La larghezza è derivata dal ratio così che l'altezza non superi 78vh senza
+     che aspect-ratio venga schiacciato: con width:100% + max-height il box
+     perderebbe il rapporto e le coordinate del click non corrisponderebbero
+     più al contenuto visibile. */
+  width: min(100%, calc(78vh * var(--page-ar-num, 1.7778)));
+  margin-inline: auto;
   border-radius: 20px;
   overflow: hidden;
   background: var(--paper-deep);

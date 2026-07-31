@@ -123,13 +123,16 @@ function render() {
     els.pageImage.src = page.imageUrl + `?t=${page.id}`;
     if (page.width && page.height) {
       els.canvasArea.style.setProperty("--page-ar", `${page.width} / ${page.height}`);
+      els.canvasArea.style.setProperty("--page-ar-num", (page.width / page.height).toFixed(4));
     } else {
       els.canvasArea.style.removeProperty("--page-ar");
+      els.canvasArea.style.removeProperty("--page-ar-num");
     }
   } else {
     els.emptyState.hidden = false;
     els.pageImage.hidden = true;
     els.canvasArea.style.removeProperty("--page-ar");
+    els.canvasArea.style.removeProperty("--page-ar-num");
   }
 
   // thumbnails
