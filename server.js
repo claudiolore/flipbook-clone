@@ -6,10 +6,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { firstPageId, childPageId } from "./lib/ids.js";
-import { firstPagePrompt, childPagePrompt } from "./lib/prompts.js";
+import { MODES, resolveMode, styleForMode } from "./lib/modes.js";
+import { firstPagePrompt, photoPagePrompt, promptForChild } from "./lib/prompts.js";
+import { PhotoError, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GENERATED_DIR = path.join(__dirname, "public", "generated");
+const UPLOADS_DIR = path.join(__dirname, "public", "uploads");
 const META_FILE = path.join(__dirname, "pages.json");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
@@ -21,6 +24,7 @@ if (!GEMINI_API_KEY) {
 }
 
 await fs.mkdir(GENERATED_DIR, { recursive: true });
+await fs.mkdir(UPLOADS_DIR, { recursive: true });
 
 // --- Tiny JSON "database" for page metadata (id -> {parentId, parentClick, initialQuery}) ---
 let pagesMeta = {};
@@ -37,6 +41,12 @@ async function saveMeta() {
 
 function imagePathFor(id) {
   return path.join(GENERATED_DIR, `${id}.png`);
+}
+
+async function pageDimensions(imgPath) {
+  const sharp = (await import("sharp")).default;
+  const meta = await sharp(imgPath).metadata();
+  return { width: meta.width, height: meta.height };
 }
 
 // --- Composite a red ring + dot marker onto a PNG using an SVG overlay (no native deps) ---
@@ -120,34 +130,77 @@ function serialize(fn) {
 
 // --- Express app ---
 const app = express();
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "12mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.post("/api/page", async (req, res) => {
   try {
-    const { query, parentId, parentClick } = req.body || {};
+    const { query, photo, photoAsIs, parentId, parentClick } = req.body || {};
 
     // --- First page ---
-    if (typeof query === "string") {
-      const q = query.trim();
-      if (q.length < 1 || q.length > 300) {
+    const hasQuery = typeof query === "string" && query.trim().length > 0;
+    const hasPhoto = !!photo && typeof photo === "object";
+
+    if (hasQuery || hasPhoto) {
+      const q = hasQuery ? query.trim() : "";
+      if (hasQuery && q.length > 300) {
         return res.status(400).json({ error: "query deve avere 1-300 caratteri" });
       }
-      const id = firstPageId({ mode: "text", query: q });
+
+      const mode = resolveMode({ hasPhoto, hasQuery, photoAsIs: !!photoAsIs });
+      const style = styleForMode(mode);
+
+      let normalized = null;
+      let sourcePhoto = null;
+      if (hasPhoto) {
+        const decoded = await decodePhoto(photo);
+        normalized = await normalizePhoto(decoded.buffer);
+        const saved = await savePhoto(UPLOADS_DIR, normalized.buffer);
+        sourcePhoto = saved.id;
+      }
+
+      const id = firstPageId({ mode, photo: sourcePhoto || "", query: q });
       const imgPath = imagePathFor(id);
 
       if (!fssync.existsSync(imgPath) || fssync.statSync(imgPath).size === 0) {
-        await serialize(async () => {
-          const buf = await callGeminiImage({ promptText: firstPagePrompt(q) });
-          await fs.writeFile(imgPath, buf);
-        });
+        if (mode === MODES.PHOTO_AS_IS) {
+          // nessuna chiamata a Gemini: la foto normalizzata è già la pagina 1
+          await fs.writeFile(imgPath, normalized.buffer);
+        } else {
+          await serialize(async () => {
+            const buf = await callGeminiImage({
+              promptText: hasPhoto ? photoPagePrompt(hasQuery ? q : null) : firstPagePrompt(q),
+              referenceImageBase64: hasPhoto ? normalized.buffer.toString("base64") : undefined,
+            });
+            await fs.writeFile(imgPath, buf);
+          });
+        }
       }
 
-      pagesMeta[id] = { parentId: null, parentClick: null, initialQuery: q };
+      const { width, height } = await pageDimensions(imgPath);
+      pagesMeta[id] = {
+        parentId: null,
+        parentClick: null,
+        initialQuery: hasQuery ? q : null,
+        style,
+        sourcePhoto,
+        width,
+        height,
+      };
       await saveMeta();
 
       return res.json({
-        page: { id, imageUrl: `/generated/${id}.png`, parentId: null, parentClick: null, initialQuery: q },
+        page: {
+          id,
+          imageUrl: `/generated/${id}.png`,
+          parentId: null,
+          parentClick: null,
+          initialQuery: hasQuery ? q : null,
+          style,
+          sourcePhoto,
+          width,
+          height,
+        },
       });
     }
 
@@ -165,6 +218,11 @@ app.post("/api/page", async (req, res) => {
         return res.status(404).json({ error: "pagina padre non trovata" });
       }
 
+      // lo stile si eredita dal padre: mai preso dal client
+      const parentMeta = pagesMeta[parentId] || {};
+      const style = parentMeta.style === "photo" ? "photo" : "illustration";
+      const sourcePhoto = parentMeta.sourcePhoto || null;
+
       const id = childPageId(parentId, x, y);
       const imgPath = imagePathFor(id);
 
@@ -173,23 +231,45 @@ app.post("/api/page", async (req, res) => {
           const parentBuf = await fs.readFile(parentImgPath);
           const markedBuf = await compositeMarker(parentBuf, x, y);
           const buf = await callGeminiImage({
-            promptText: childPagePrompt(),
+            promptText: promptForChild(style),
             referenceImageBase64: markedBuf.toString("base64"),
           });
           await fs.writeFile(imgPath, buf);
         });
       }
 
-      pagesMeta[id] = { parentId, parentClick: { x, y }, initialQuery: null };
+      const { width, height } = await pageDimensions(imgPath);
+      pagesMeta[id] = {
+        parentId,
+        parentClick: { x, y },
+        initialQuery: null,
+        style,
+        sourcePhoto,
+        width,
+        height,
+      };
       await saveMeta();
 
       return res.json({
-        page: { id, imageUrl: `/generated/${id}.png`, parentId, parentClick: { x, y }, initialQuery: null },
+        page: {
+          id,
+          imageUrl: `/generated/${id}.png`,
+          parentId,
+          parentClick: { x, y },
+          initialQuery: null,
+          style,
+          sourcePhoto,
+          width,
+          height,
+        },
       });
     }
 
     return res.status(400).json({ error: "corpo della richiesta non valido" });
   } catch (err) {
+    if (err instanceof PhotoError) {
+      return res.status(400).json({ error: err.message });
+    }
     console.error(err);
     return res.status(500).json({ error: err.message || "errore di generazione" });
   }
