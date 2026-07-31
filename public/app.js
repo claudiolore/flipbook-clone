@@ -48,9 +48,15 @@ function render() {
     els.emptyState.hidden = true;
     els.pageImage.hidden = false;
     els.pageImage.src = page.imageUrl + `?t=${page.id}`;
+    if (page.width && page.height) {
+      els.canvasArea.style.setProperty("--page-ar", `${page.width} / ${page.height}`);
+    } else {
+      els.canvasArea.style.removeProperty("--page-ar");
+    }
   } else {
     els.emptyState.hidden = false;
     els.pageImage.hidden = true;
+    els.canvasArea.style.removeProperty("--page-ar");
   }
 
   // thumbnails

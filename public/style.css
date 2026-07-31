@@ -105,7 +105,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 
 .canvas-area {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--page-ar, 16 / 9);
+  max-height: 78vh;
   width: 100%;
   border-radius: 20px;
   overflow: hidden;
@@ -131,7 +132,9 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 #pageImage {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* contain, non cover: così il rettangolo dell'img coincide col contenuto
+     visibile e le coordinate del click restano esatte a qualunque formato */
+  object-fit: contain;
   display: block;
   cursor: pointer;
 }
