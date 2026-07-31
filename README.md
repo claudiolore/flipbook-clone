@@ -15,6 +15,19 @@ dell'immagine e l'AI genera la pagina successiva, "scavando" dentro quel punto
   riusate se richiedi di nuovo lo stesso argomento o lo stesso punto — così
   non paghi due volte la stessa generazione.
 
+## Da cosa può partire una pagina
+
+| Input | Cosa succede |
+|---|---|
+| solo testo | illustrazione beige 16:9 sul tema scritto |
+| solo foto | l'AI riconosce il soggetto della foto e ne disegna la versione illustrata |
+| foto + testo | come sopra, ma inquadrata dalla tua domanda |
+| foto + "usa la foto così com'è" | la pagina 1 è la tua foto, con il suo aspect ratio originale e nessun costo di generazione; dal primo click in poi si scava in fotografia, non in illustrazione |
+
+Le foto vengono ridimensionate nel browser (lato lungo max 1600 px) prima
+dell'invio, e salvate in `public/uploads/` con nome derivato dal loro
+contenuto — la stessa foto non viene mai rielaborata due volte.
+
 ## Requisiti
 
 - Node.js 18 o superiore
@@ -43,16 +56,26 @@ Poi apri http://localhost:3000
   GEMINI_IMAGE_MODEL=gemini-3-pro-image-preview
   ```
 - Lo stile visivo (carta beige, contorni a inchiostro, acquerello tenue) è
-  definito in `server.js` nella costante `STYLE_DESCRIPTION` — modificalo
-  liberamente per ottenere un'estetica diversa.
+  definito in `lib/prompts.js` nella costante `STYLE_DESCRIPTION` — modificalo
+  liberamente per ottenere un'estetica diversa. Il suo gemello fotografico,
+  usato quando la catena parte da una foto tenuta così com'è, è
+  `PHOTO_STYLE_DESCRIPTION`.
+- I test unitari coprono `lib/` e non chiamano l'API: `npm test`.
+- Le foto accettate sono PNG, JPEG e WebP, fino a 6 MB.
 
 ## Struttura del progetto
 
 ```
-server.js          → server Express + logica di generazione/caching
-public/index.html   → pagina
-public/style.css     → stile carta/beige
-public/app.js         → logica client (click, cronologia, miniature)
-public/generated/      → immagini generate (cache su disco)
+server.js                → server Express + orchestrazione e caching
+lib/ids.js               → id content-addressed di pagine e foto
+lib/modes.js             → le quattro modalità di partenza
+lib/prompts.js           → stili e prompt (illustrato e fotografico)
+lib/photo.js             → validazione, normalizzazione e salvataggio delle foto
+test/                    → test unitari (node --test)
+public/index.html        → pagina
+public/style.css         → stile carta/beige
+public/app.js            → logica client (upload, click, cronologia, miniature)
+public/generated/        → immagini generate (cache su disco)
+public/uploads/          → foto caricate, normalizzate
 pages.json               → metadati delle pagine generate
 ```
