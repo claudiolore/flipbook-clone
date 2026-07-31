@@ -1,7 +1,8 @@
 const state = {
-  pages: [], // ordered array of {id, imageUrl, parentId, parentClick, initialQuery}
+  pages: [], // ordered array of {id, imageUrl, parentId, parentClick, initialQuery, style, width, height}
   currentIndex: -1,
   loading: false,
+  photo: null, // {dataBase64, mimeType, name, previewUrl}
 };
 
 const els = {
@@ -18,7 +19,17 @@ const els = {
   loadingText: document.getElementById("loadingText"),
   errorBanner: document.getElementById("errorBanner"),
   thumbStrip: document.getElementById("thumbStrip"),
+  photoInput: document.getElementById("photoInput"),
+  photoChip: document.getElementById("photoChip"),
+  photoThumb: document.getElementById("photoThumb"),
+  photoName: document.getElementById("photoName"),
+  photoRemove: document.getElementById("photoRemove"),
+  photoAsIsInput: document.getElementById("photoAsIsInput"),
 };
+
+const MAX_EDGE = 1600;
+const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
 
 function showError(msg) {
   els.errorBanner.textContent = msg;
@@ -33,9 +44,71 @@ function setLoading(isLoading, text) {
   state.loading = isLoading;
   els.loadingOverlay.hidden = !isLoading;
   if (text) els.loadingText.textContent = text;
-  els.generateBtn.disabled = isLoading;
   els.input.disabled = isLoading;
+  els.photoInput.disabled = isLoading;
   els.pageImage.style.pointerEvents = isLoading ? "none" : "auto";
+  updateSubmitState();
+}
+
+function updateSubmitState() {
+  const ready = !!state.photo || els.input.value.trim().length > 0;
+  els.generateBtn.disabled = state.loading || !ready;
+}
+
+// Ridimensiona la foto nel browser: evita di spedire 12 MB quando bastano 300 KB.
+async function fileToResizedBase64(file) {
+  // imageOrientation "from-image" applica l'orientamento EXIF delle foto da telefono
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+  bitmap.close();
+
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  return { dataBase64: dataUrl.split(",")[1], mimeType: "image/jpeg", previewUrl: dataUrl };
+}
+
+function renderPhotoChip() {
+  if (state.photo) {
+    els.photoChip.hidden = false;
+    els.photoThumb.src = state.photo.previewUrl;
+    els.photoName.textContent = state.photo.name;
+    els.input.placeholder = "cosa vuoi sapere di questa foto? (opzionale)";
+  } else {
+    els.photoChip.hidden = true;
+    els.photoThumb.removeAttribute("src");
+    els.photoName.textContent = "";
+    els.photoAsIsInput.checked = false;
+    els.input.placeholder = DEFAULT_PLACEHOLDER;
+  }
+  updateSubmitState();
+}
+
+async function acceptPhotoFile(file) {
+  if (!file) return;
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    showError("Formato non supportato: usa PNG, JPEG o WebP.");
+    return;
+  }
+  clearError();
+  try {
+    const resized = await fileToResizedBase64(file);
+    state.photo = { ...resized, name: file.name };
+    renderPhotoChip();
+  } catch {
+    showError("Non riesco a leggere questa immagine. Provane un'altra.");
+  }
+}
+
+function clearPhoto() {
+  state.photo = null;
+  els.photoInput.value = "";
+  renderPhotoChip();
 }
 
 function render() {
@@ -100,11 +173,17 @@ els.form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (state.loading) return;
   const query = els.input.value.trim();
-  if (!query) return;
+  if (!query && !state.photo) return;
   clearError();
   setLoading(true, "Sto disegnando la prima pagina…");
   try {
-    const page = await requestPage({ query });
+    const body = {};
+    if (query) body.query = query;
+    if (state.photo) {
+      body.photo = { dataBase64: state.photo.dataBase64, mimeType: state.photo.mimeType };
+      body.photoAsIs = els.photoAsIsInput.checked;
+    }
+    const page = await requestPage(body);
     // starting a new topic truncates history
     state.pages = [page];
     state.currentIndex = 0;
@@ -158,8 +237,27 @@ els.resetBtn.addEventListener("click", () => {
   state.pages = [];
   state.currentIndex = -1;
   els.input.value = "";
+  clearPhoto();
   clearError();
   render();
 });
 
+els.photoInput.addEventListener("change", (e) => acceptPhotoFile(e.target.files?.[0]));
+els.photoRemove.addEventListener("click", clearPhoto);
+els.input.addEventListener("input", updateSubmitState);
+
+for (const target of [els.form, els.canvasArea]) {
+  target.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    target.classList.add("drop-active");
+  });
+  target.addEventListener("dragleave", () => target.classList.remove("drop-active"));
+  target.addEventListener("drop", (e) => {
+    e.preventDefault();
+    target.classList.remove("drop-active");
+    acceptPhotoFile(e.dataTransfer?.files?.[0]);
+  });
+}
+
+renderPhotoChip();
 render();

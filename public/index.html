@@ -20,9 +20,21 @@
     </header>
 
     <form id="topicForm" class="topic-form">
+      <input id="photoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+      <label for="photoInput" class="attach-btn" title="Carica una foto">📎</label>
       <input id="topicInput" type="text" maxlength="300" placeholder="Digita un tema, es. “l'antica Roma”…" autocomplete="off" />
-      <button id="generateBtn" type="submit">Genera</button>
+      <button id="generateBtn" type="submit" disabled>Genera</button>
     </form>
+
+    <div id="photoChip" class="photo-chip" hidden>
+      <img id="photoThumb" alt="" />
+      <span id="photoName"></span>
+      <button type="button" id="photoRemove" title="Rimuovi la foto">✕</button>
+      <label class="as-is">
+        <input type="checkbox" id="photoAsIsInput" />
+        usa la foto così com'è come prima pagina
+      </label>
+    </div>
 
     <div id="errorBanner" class="error-banner" hidden></div>
 
