@@ -1,15 +1,16 @@
 import "dotenv/config";
 import express from "express";
-import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import fssync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { firstPageId, childPageId } from "./lib/ids.js";
+import { firstPagePrompt, childPagePrompt } from "./lib/prompts.js";
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GENERATED_DIR = path.join(__dirname, "public", "generated");
 const META_FILE = path.join(__dirname, "pages.json");
-const VERSION = "v2";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
@@ -34,77 +35,6 @@ async function saveMeta() {
   await fs.writeFile(META_FILE, JSON.stringify(pagesMeta, null, 2));
 }
 
-// --- Style description: single source of truth (beige/paper watercolor illustrated-book style) ---
-const STYLE_DESCRIPTION = `Painting style (must remain consistent across every page):
-- Flat, edge-to-edge illustration on a plain warm beige background
-- Clean, even dark gray or black ink outlines, consistent thin line weight
-- Soft watercolor washes, muted pale palette: beige, ivory, pale green, pale blue, light gray, with restrained warm accents
-- A large serif title printed at the top center of the image
-- Calm, well-composed scene with breathing room
-
-Critical framing rule: the illustration fills the entire frame as one
-continuous surface. It is NOT a picture of a book.
-
-Strict exclusions:
-- No book, no open book, no double-page spread, no centre fold or spine,
-  no gutter shadow down the middle, no book covers, no curled or stacked
-  page edges, no bound pages, no notebook or sketchbook
-- No frames, mounts, drop shadows, or any depiction of paper as an object
-  sitting on a surface
-- No decorative borders, seals, parchment aging cliches, ornate fonts, or scanned-paper texture
-- No 3D render, photorealism, neon, dark themes, or modern app UI cards
-- No dense paragraphs of text, watermarks, or tiny unreadable labels
-- No tourist map roads, transit lines, or "travel-guide" framing`;
-
-function firstPagePrompt(query) {
-  return `${STYLE_DESCRIPTION}
-
-Subject: ${query}
-
-Compose a single 16:9 illustrated explainer about the subject above,
-drawn full-bleed across the whole frame as one flat panel.
-Let the scene's content (objects, layout, metaphor) be whatever best
-explains the subject — cross-section, exploded view, timeline, anatomy,
-flow, comparison, or scene — chosen to fit this specific topic.
-
-Output a single image, 16:9. Print the title clearly inside the image.`;
-}
-
-function childPagePrompt() {
-  return `${STYLE_DESCRIPTION}
-
-You are continuing an illustrated explainer series.
-The provided image is the previous illustration. A red circle marks
-the area the reader pointed at.
-
-Generate the next illustration: a single 16:9 image, full-bleed across
-the whole frame, that goes deeper into whatever the red circle is on —
-zoom in, expand its inner structure, or show its mechanism.
-
-Critical: match the painting style of the provided image exactly
-— same line weight, same background tone, same pastel beige palette,
-same title typography. The two illustrations must feel hand-drawn by
-the same artist, while remaining flat full-frame panels — never a book,
-spread, or bound page.
-
-Do NOT include the red circle or any cursor mark in the output.
-
-Output a single image, 16:9.`;
-}
-
-// --- Content-addressed ids ---
-function normalize(q) {
-  return q.trim().replace(/\s+/g, " ").toLowerCase();
-}
-function hash(str) {
-  return crypto.createHash("sha256").update(str).digest("hex").slice(0, 24);
-}
-function firstPageId(query) {
-  return hash("first" + VERSION + normalize(query));
-}
-function childPageId(parentId, x, y) {
-  return hash("child" + VERSION + parentId + x.toFixed(2) + y.toFixed(2));
-}
 function imagePathFor(id) {
   return path.join(GENERATED_DIR, `${id}.png`);
 }
@@ -203,7 +133,7 @@ app.post("/api/page", async (req, res) => {
       if (q.length < 1 || q.length > 300) {
         return res.status(400).json({ error: "query deve avere 1-300 caratteri" });
       }
-      const id = firstPageId(q);
+      const id = firstPageId({ mode: "text", query: q });
       const imgPath = imagePathFor(id);
 
       if (!fssync.existsSync(imgPath) || fssync.statSync(imgPath).size === 0) {
