@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { firstPageId, childPageId } from "./lib/ids.js";
 import { MODES, resolveMode, styleForMode } from "./lib/modes.js";
 import { firstPagePrompt, photoPagePrompt, promptForChild } from "./lib/prompts.js";
-import { PhotoError, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
+import { PhotoError, clearUploads, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GENERATED_DIR = path.join(__dirname, "public", "generated");
@@ -24,7 +24,12 @@ if (!GEMINI_API_KEY) {
 }
 
 await fs.mkdir(GENERATED_DIR, { recursive: true });
-await fs.mkdir(UPLOADS_DIR, { recursive: true });
+
+// Le foto caricate sono usa-e-getta: a ogni avvio si riparte da zero.
+const removedUploads = await clearUploads(UPLOADS_DIR);
+if (removedUploads > 0) {
+  console.log(`🧹 Rimosse ${removedUploads} foto caricate da una sessione precedente.`);
+}
 
 // --- Tiny JSON "database" for page metadata (id -> {parentId, parentClick, initialQuery}) ---
 let pagesMeta = {};

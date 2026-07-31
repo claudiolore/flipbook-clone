@@ -24,9 +24,15 @@ dell'immagine e l'AI genera la pagina successiva, "scavando" dentro quel punto
 | foto + testo | come sopra, ma inquadrata dalla tua domanda |
 | foto + "usa la foto così com'è" | la pagina 1 è la tua foto, con il suo aspect ratio originale e nessun costo di generazione; dal primo click in poi si scava in fotografia, non in illustrazione |
 
+Una foto si carica in tre modi: con il bottone 📎, trascinandola sulla pagina,
+oppure incollandola con Ctrl+V (incollare del testo continua a funzionare
+normalmente).
+
 Le foto vengono ridimensionate nel browser (lato lungo max 1600 px) prima
-dell'invio, e salvate in `public/uploads/` con nome derivato dal loro
-contenuto — la stessa foto non viene mai rielaborata due volte.
+dell'invio, e depositate in `public/uploads/`. La cartella viene **svuotata a
+ogni avvio del server**: le pagine già generate non ne risentono, perché la
+pagina in modalità "così com'è" viene copiata in `public/generated/` e le
+pagine figlie leggono da lì.
 
 ## Requisiti
 
@@ -76,6 +82,6 @@ public/index.html        → pagina
 public/style.css         → stile carta/beige
 public/app.js            → logica client (upload, click, cronologia, miniature)
 public/generated/        → immagini generate (cache su disco)
-public/uploads/          → foto caricate, normalizzate
+public/uploads/          → foto caricate, svuotata a ogni avvio
 pages.json               → metadati delle pagine generate
 ```

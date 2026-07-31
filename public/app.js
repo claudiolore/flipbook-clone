@@ -98,7 +98,8 @@ async function acceptPhotoFile(file) {
   clearError();
   try {
     const resized = await fileToResizedBase64(file);
-    state.photo = { ...resized, name: file.name };
+    // un'immagine incollata dagli appunti non ha nome file
+    state.photo = { ...resized, name: file.name || "immagine incollata" };
     renderPhotoChip();
   } catch {
     showError("Non riesco a leggere questa immagine. Provane un'altra.");
@@ -246,6 +247,16 @@ els.resetBtn.addEventListener("click", () => {
 });
 
 els.photoInput.addEventListener("change", (e) => acceptPhotoFile(e.target.files?.[0]));
+
+// Incolla un'immagine da appunti. Se ciò che si incolla è testo, lasciamo
+// che finisca nel campo di ricerca come al solito.
+document.addEventListener("paste", (e) => {
+  if (state.loading) return;
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (!item) return;
+  e.preventDefault();
+  acceptPhotoFile(item.getAsFile());
+});
 els.photoRemove.addEventListener("click", clearPhoto);
 els.input.addEventListener("input", updateSubmitState);
 
