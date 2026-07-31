@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Infinite Book — un clone di Flipbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">📖 Infinite Book</div>
+      <div class="page-counter" id="pageCounter">0 / 0</div>
+      <div class="controls">
+        <button id="backBtn" disabled>← Indietro</button>
+        <button id="resetBtn" disabled>Ricomincia</button>
+      </div>
+    </header>
+
+    <form id="topicForm" class="topic-form">
+      <input id="topicInput" type="text" maxlength="300" placeholder="Digita un tema, es. “l'antica Roma”…" autocomplete="off" />
+      <button id="generateBtn" type="submit">Genera</button>
+    </form>
+
+    <div id="errorBanner" class="error-banner" hidden></div>
+
+    <main class="canvas-area" id="canvasArea">
+      <div class="empty-state" id="emptyState">
+        <p>Scrivi un argomento qui sopra e premi <strong>Genera</strong>.<br/>Poi clicca sull'immagine per andare più a fondo, all'infinito.</p>
+      </div>
+      <img id="pageImage" alt="" hidden />
+      <div class="loading-overlay" id="loadingOverlay" hidden>
+        <div class="spinner"></div>
+        <span id="loadingText">Generazione della pagina successiva…</span>
+      </div>
+    </main>
+
+    <div class="thumbnail-strip" id="thumbStrip" hidden></div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
