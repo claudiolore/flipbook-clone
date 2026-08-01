@@ -34,6 +34,24 @@ ogni avvio del server**: le pagine già generate non ne risentono, perché la
 pagina in modalità "così com'è" viene copiata in `public/generated/` e le
 pagine figlie leggono da lì.
 
+## Video del percorso
+
+Il bottone `🎬 Video` trasforma la catena di pagine che hai visitato in un
+filmato: ogni passaggio padre → figlio diventa una clip generata da **Veo 3.1**,
+che riceve la pagina di partenza come primo fotogramma e quella di arrivo come
+ultimo. Il risultato è uno zoom animato dentro il punto che avevi cliccato.
+
+- Le clip si guardano una dopo l'altra dentro il player, a 2× di default
+  (slider 1×–4×). Sempre mute.
+- Le pagine con proporzioni diverse da 16:9 vengono incorniciate su fondo
+  beige, mai tagliate.
+- Le clip finiscono in `public/clips/` e vengono riusate: rifare lo stesso
+  video non costa nulla.
+- **Veo non ha piano gratuito.** Serve una chiave con la fatturazione attiva.
+  Col modello di default (`veo-3.1-lite-generate-preview`, 720p, 4 s) una
+  transizione costa circa $0.20, e prima di generare ti viene chiesta conferma
+  con la stima totale. Il modello si cambia in `.env` con `VEO_MODEL`.
+
 ## Requisiti
 
 - Node.js 18 o superiore
@@ -77,11 +95,15 @@ lib/ids.js               → id content-addressed di pagine e foto
 lib/modes.js             → le quattro modalità di partenza
 lib/prompts.js           → stili e prompt (illustrato e fotografico)
 lib/photo.js             → validazione, normalizzazione e salvataggio delle foto
+lib/veo.js               → client dell'API Veo (avvio, polling, download)
+lib/frames.js            → padding dei fotogrammi a 16:9
+lib/tour.js              → id delle clip, validazione della catena, job
 test/                    → test unitari (node --test)
 public/index.html        → pagina
 public/style.css         → stile carta/beige
 public/app.js            → logica client (upload, click, cronologia, miniature)
 public/generated/        → immagini generate (cache su disco)
 public/uploads/          → foto caricate, svuotata a ogni avvio
+public/clips/            → clip video generate (cache su disco)
 pages.json               → metadati delle pagine generate
 ```

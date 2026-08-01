@@ -14,6 +14,7 @@
       <div class="brand">📖 Infinite Book</div>
       <div class="page-counter" id="pageCounter">0 / 0</div>
       <div class="controls">
+        <button id="tourBtn" disabled title="Trasforma il percorso in un video">🎬 Video</button>
         <button id="backBtn" disabled>← Indietro</button>
         <button id="resetBtn" disabled>Ricomincia</button>
       </div>
@@ -50,6 +51,25 @@
     </main>
 
     <div class="thumbnail-strip" id="thumbStrip" hidden></div>
+
+    <div id="tourOverlay" class="tour-overlay" hidden>
+      <div class="tour-stage">
+        <video id="tourVideoA" class="tour-video" muted playsinline></video>
+        <video id="tourVideoB" class="tour-video" muted playsinline hidden></video>
+        <div id="tourWaiting" class="tour-waiting" hidden>
+          <div class="spinner"></div>
+          <span id="tourStatus"></span>
+        </div>
+      </div>
+      <div class="tour-bar">
+        <span id="tourProgress"></span>
+        <label class="tour-speed">
+          velocità <span id="tourSpeedValue">2×</span>
+          <input id="tourSpeed" type="range" min="1" max="4" step="0.5" value="2" />
+        </label>
+        <button id="tourClose" type="button">Chiudi ✕</button>
+      </div>
+    </div>
   </div>
 
   <script src="/app.js"></script>

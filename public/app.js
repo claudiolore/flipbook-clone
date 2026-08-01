@@ -25,6 +25,16 @@ const els = {
   photoName: document.getElementById("photoName"),
   photoRemove: document.getElementById("photoRemove"),
   photoAsIsInput: document.getElementById("photoAsIsInput"),
+  tourBtn: document.getElementById("tourBtn"),
+  tourOverlay: document.getElementById("tourOverlay"),
+  tourVideoA: document.getElementById("tourVideoA"),
+  tourVideoB: document.getElementById("tourVideoB"),
+  tourWaiting: document.getElementById("tourWaiting"),
+  tourStatus: document.getElementById("tourStatus"),
+  tourProgress: document.getElementById("tourProgress"),
+  tourSpeed: document.getElementById("tourSpeed"),
+  tourSpeedValue: document.getElementById("tourSpeedValue"),
+  tourClose: document.getElementById("tourClose"),
 };
 
 const MAX_EDGE = 1600;
@@ -117,6 +127,7 @@ function render() {
   els.pageCounter.textContent = `${state.currentIndex + 1} / ${state.pages.length}`;
   els.backBtn.disabled = state.currentIndex <= 0 || state.loading;
   els.resetBtn.disabled = state.pages.length === 0 || state.loading;
+  els.tourBtn.disabled = state.currentIndex < 1 || state.loading;
 
   if (page) {
     els.emptyState.hidden = true;
@@ -272,6 +283,180 @@ for (const target of [els.form, els.canvasArea]) {
     acceptPhotoFile(e.dataTransfer?.files?.[0]);
   });
 }
+
+// --- Video del percorso -------------------------------------------------
+
+const tour = {
+  id: null,
+  clips: [],
+  index: 0,
+  status: "idle",
+  speed: 2,
+  pollTimer: null,
+  waitingFor: null, // indice della clip che stiamo aspettando
+};
+
+let videoConfig = null;
+
+async function getVideoConfig() {
+  if (!videoConfig) {
+    const res = await fetch("/api/video-config");
+    videoConfig = await res.json();
+  }
+  return videoConfig;
+}
+
+function activeVideo() {
+  return els.tourVideoA.hidden ? els.tourVideoB : els.tourVideoA;
+}
+function idleVideo() {
+  return els.tourVideoA.hidden ? els.tourVideoA : els.tourVideoB;
+}
+
+function updateTourBar() {
+  const pronte = tour.clips.filter((c) => c.status === "ready").length;
+  els.tourProgress.textContent = `clip ${Math.min(tour.index + 1, tour.clips.length)} di ${tour.clips.length} · ${pronte} pronte`;
+}
+
+function showWaiting(text) {
+  els.tourStatus.textContent = text;
+  els.tourWaiting.hidden = false;
+}
+
+// Riproduce la clip i, se c'è. Se non è ancora pronta si mette in attesa:
+// ci ripenserà il polling appena arriva.
+function playClip(i) {
+  updateTourBar();
+  if (i >= tour.clips.length) {
+    tour.waitingFor = null;
+    showWaiting("Fine del percorso.");
+    return;
+  }
+
+  const clip = tour.clips[i];
+  if (clip.status === "error") {
+    tour.waitingFor = null;
+    showWaiting("Generazione interrotta: " + (clip.error || "errore sconosciuto"));
+    return;
+  }
+  if (clip.status !== "ready") {
+    tour.waitingFor = i;
+    showWaiting(`Genero la clip ${i + 1} di ${tour.clips.length}…`);
+    return;
+  }
+
+  tour.waitingFor = null;
+  els.tourWaiting.hidden = true;
+
+  // l'elemento da mostrare e quello da nascondere si scelgono PRIMA di
+  // toccare hidden: activeVideo() si legge da hidden e cambierebbe risposta
+  const video = idleVideo();
+  const other = video === els.tourVideoA ? els.tourVideoB : els.tourVideoA;
+
+  video.src = clip.url;
+  video.playbackRate = tour.speed;
+  video.hidden = false;
+  other.hidden = true;
+  video.currentTime = 0;
+  video.play().catch(() => {});
+
+  // precarica la prossima, così lo stacco è immediato
+  const next = tour.clips[i + 1];
+  if (next?.status === "ready") {
+    other.src = next.url;
+    other.load();
+  }
+}
+
+for (const video of [els.tourVideoA, els.tourVideoB]) {
+  video.addEventListener("ended", () => {
+    if (video.hidden) return;
+    tour.index += 1;
+    playClip(tour.index);
+  });
+}
+
+async function pollTour() {
+  if (!tour.id) return;
+  try {
+    const res = await fetch(`/api/tour/${tour.id}`);
+    const data = await res.json();
+    if (res.ok) {
+      tour.clips = data.clips;
+      tour.status = data.status;
+      updateTourBar();
+      // se stavamo aspettando proprio questa clip, ripartiamo
+      if (tour.waitingFor !== null && tour.clips[tour.waitingFor]?.status !== "pending") {
+        playClip(tour.waitingFor);
+      }
+    }
+  } catch {
+    // una lettura persa non è grave: si riprova al giro dopo
+  }
+  if (tour.status === "pending" || tour.status === "running") {
+    tour.pollTimer = setTimeout(pollTour, 3000);
+  }
+}
+
+function closeTour() {
+  clearTimeout(tour.pollTimer);
+  tour.pollTimer = null;
+  tour.id = null;
+  for (const video of [els.tourVideoA, els.tourVideoB]) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+  els.tourOverlay.hidden = true;
+}
+
+els.tourClose.addEventListener("click", closeTour);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !els.tourOverlay.hidden) closeTour();
+});
+
+els.tourSpeed.addEventListener("input", () => {
+  tour.speed = Number(els.tourSpeed.value);
+  els.tourSpeedValue.textContent = `${tour.speed}×`;
+  els.tourVideoA.playbackRate = tour.speed;
+  els.tourVideoB.playbackRate = tour.speed;
+});
+
+els.tourBtn.addEventListener("click", async () => {
+  const pageIds = state.pages.slice(0, state.currentIndex + 1).map((p) => p.id);
+  if (pageIds.length < 2) return;
+
+  clearError();
+  try {
+    const cfg = await getVideoConfig();
+    const transizioni = pageIds.length - 1;
+    const costo = (transizioni * cfg.durationSeconds * cfg.costPerSecondUsd).toFixed(2);
+    const ok = confirm(
+      `${transizioni} transizioni × ${cfg.durationSeconds}s ≈ $${costo}\n` +
+        `Le clip già generate non si pagano di nuovo.\n\nGenero il video?`,
+    );
+    if (!ok) return;
+
+    const res = await fetch("/api/tour", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Errore ${res.status}`);
+
+    tour.id = data.tourId;
+    tour.clips = data.clips;
+    tour.status = data.status;
+    tour.index = 0;
+    tour.waitingFor = null;
+    els.tourOverlay.hidden = false;
+    playClip(0);
+    pollTour();
+  } catch (err) {
+    showError("Video non avviato: " + err.message);
+  }
+});
 
 renderPhotoChip();
 render();
