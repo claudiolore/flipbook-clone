@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  VeoError,
+  costPerSecond,
+  downloadVideo,
+  estimateCostUsd,
+  extractVideoUri,
+  pollOperation,
+  startVideo,
+} from "../lib/veo.js";
+
+const LITE = "veo-3.1-lite-generate-preview";
+
+function jsonResponse(body, { ok = true, status = 200 } = {}) {
+  return {
+    ok,
+    status,
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+    arrayBuffer: async () => new ArrayBuffer(0),
+  };
+}
+
+test("costPerSecond conosce i tre modelli e ricade su 0", () => {
+  assert.equal(costPerSecond(LITE, "720p"), 0.05);
+  assert.equal(costPerSecond("veo-3.1-fast-generate-preview", "720p"), 0.1);
+  assert.equal(costPerSecond("veo-3.1-generate-preview", "720p"), 0.4);
+  assert.equal(costPerSecond("modello-inventato", "720p"), 0);
+  assert.equal(costPerSecond(LITE, "4k"), 0);
+});
+
+test("estimateCostUsd moltiplica clip, secondi e prezzo", () => {
+  // tolleranza: sono moltiplicazioni fra decimali binari
+  const stima = estimateCostUsd({ model: LITE, resolution: "720p", durationSeconds: 4, clips: 5 });
+  assert.ok(Math.abs(stima - 1) < 1e-9, `stima ${stima}`);
+  assert.equal(estimateCostUsd({ model: LITE, resolution: "720p", durationSeconds: 4, clips: 0 }), 0);
+});
+
+test("extractVideoUri legge l'uri dalla risposta", () => {
+  const op = {
+    response: { generateVideoResponse: { generatedSamples: [{ video: { uri: "https://x/v.mp4" } }] } },
+  };
+  assert.equal(extractVideoUri(op), "https://x/v.mp4");
+});
+
+test("extractVideoUri protesta se l'uri manca", () => {
+  assert.throws(() => extractVideoUri({ response: {} }), VeoError);
+  assert.throws(() => extractVideoUri(null), VeoError);
+});
+
+test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'operazione", async () => {
+  let seen = null;
+  const fetchImpl = async (url, init) => {
+    seen = { url, init, body: JSON.parse(init.body) };
+    return jsonResponse({ name: "models/veo/operations/123" });
+  };
+
+  const name = await startVideo({
+    apiKey: "K",
+    model: LITE,
+    prompt: "muoviti",
+    firstFrame: Buffer.from("primo"),
+    lastFrame: Buffer.from("ultimo"),
+    durationSeconds: 4,
+    resolution: "720p",
+    fetchImpl,
+  });
+
+  assert.equal(name, "models/veo/operations/123");
+  assert.match(seen.url, /models\/veo-3\.1-lite-generate-preview:predictLongRunning$/);
+  assert.equal(seen.init.headers["x-goog-api-key"], "K");
+  const instance = seen.body.instances[0];
+  assert.equal(instance.prompt, "muoviti");
+  assert.equal(instance.image.inlineData.mimeType, "image/png");
+  assert.equal(instance.image.inlineData.data, Buffer.from("primo").toString("base64"));
+  assert.equal(instance.lastFrame.inlineData.data, Buffer.from("ultimo").toString("base64"));
+  assert.deepEqual(seen.body.parameters, { aspectRatio: "16:9", resolution: "720p", durationSeconds: 4 });
+});
+
+test("startVideo spiega che Veo vuole un account a pagamento su 403 e 429", async () => {
+  for (const status of [403, 429]) {
+    const fetchImpl = async () => jsonResponse({ error: "no" }, { ok: false, status });
+    await assert.rejects(
+      () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 4, resolution: "720p", fetchImpl }),
+      /pagamento/,
+    );
+  }
+});
+
+test("startVideo riporta gli altri errori HTTP con il loro stato", async () => {
+  const fetchImpl = async () => jsonResponse({ error: "boom" }, { ok: false, status: 500 });
+  await assert.rejects(
+    () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 4, resolution: "720p", fetchImpl }),
+    /500/,
+  );
+});
+
+test("pollOperation aspetta finché done diventa true", async () => {
+  const risposte = [{ done: false }, { done: false }, { done: true, response: { ok: 1 } }];
+  let chiamate = 0;
+  let dormite = 0;
+  const op = await pollOperation({
+    apiKey: "K",
+    name: "models/veo/operations/123",
+    fetchImpl: async () => jsonResponse(risposte[chiamate++]),
+    sleep: async () => { dormite += 1; },
+    intervalMs: 10,
+    timeoutMs: 1000,
+    now: () => 0,
+  });
+  assert.equal(chiamate, 3);
+  assert.equal(dormite, 2);
+  assert.deepEqual(op.response, { ok: 1 });
+});
+
+test("pollOperation si arrende dopo il timeout", async () => {
+  let t = 0;
+  await assert.rejects(
+    () => pollOperation({
+      apiKey: "K",
+      name: "op",
+      fetchImpl: async () => jsonResponse({ done: false }),
+      sleep: async () => { t += 100000; },
+      intervalMs: 10,
+      timeoutMs: 1000,
+      now: () => t,
+    }),
+    /in tempo|timeout/i,
+  );
+});
+
+test("pollOperation propaga un errore dell'operazione", async () => {
+  await assert.rejects(
+    () => pollOperation({
+      apiKey: "K",
+      name: "op",
+      fetchImpl: async () => jsonResponse({ done: true, error: { message: "quota finita" } }),
+      sleep: async () => {},
+      now: () => 0,
+    }),
+    /quota finita/,
+  );
+});
+
+test("downloadVideo restituisce i byte del video", async () => {
+  const bytes = Uint8Array.from([1, 2, 3, 4]);
+  const fetchImpl = async (url, init) => {
+    assert.equal(url, "https://x/v.mp4");
+    assert.equal(init.headers["x-goog-api-key"], "K");
+    return { ok: true, status: 200, arrayBuffer: async () => bytes.buffer, text: async () => "" };
+  };
+  const buf = await downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl });
+  assert.ok(Buffer.isBuffer(buf));
+  assert.deepEqual([...buf], [1, 2, 3, 4]);
+});
+
+test("downloadVideo protesta se il download fallisce", async () => {
+  const fetchImpl = async () => ({ ok: false, status: 404, text: async () => "manca" });
+  await assert.rejects(() => downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl }), /404/);
+});
