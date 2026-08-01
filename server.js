@@ -143,6 +143,9 @@ function serialize(fn) {
 
 // --- Video del percorso: un job per catena, una clip alla volta ---
 const tours = new Map();
+// Clip con la stessa chiave (fromId/toId/model/durata) in corso di generazione:
+// due tour diversi che condividono una transizione non devono pagarla due volte.
+const clipsInFlight = new Map();
 
 function clipPathFor(id) {
   return path.join(CLIPS_DIR, `${id}.mp4`);
@@ -163,7 +166,13 @@ async function generateClip(clip) {
     return url;
   }
 
-  return serialize(async () => {
+  // già in generazione (magari per un altro tour): agganciati alla stessa promise
+  const inFlight = clipsInFlight.get(id);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = serialize(async () => {
     const firstFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.fromId)));
     const lastFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.toId)));
 
@@ -181,7 +190,13 @@ async function generateClip(clip) {
     const video = await downloadVideo({ apiKey: GEMINI_API_KEY, uri: extractVideoUri(operation) });
     await fs.writeFile(file, video);
     return url;
+  }).finally(() => {
+    // sia in caso di successo che di fallimento: una clip fallita deve poter essere ritentata
+    clipsInFlight.delete(id);
   });
+
+  clipsInFlight.set(id, promise);
+  return promise;
 }
 
 // --- Express app ---
