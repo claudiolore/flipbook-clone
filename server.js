@@ -1,23 +1,20 @@
 import "dotenv/config";
 import express from "express";
-import fs from "node:fs/promises";
 import fssync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { firstPageId, childPageId, isPageId } from "./lib/ids.js";
+import { firstPageId, childPageId, isPageId, photoHash } from "./lib/ids.js";
 import { MODES, resolveMode, styleForMode } from "./lib/modes.js";
 import { firstPagePrompt, photoPagePrompt, promptForChild, transitionPrompt } from "./lib/prompts.js";
-import { PhotoError, clearUploads, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
+import { PhotoError, decodePhoto, normalizePhoto } from "./lib/photo.js";
 import { padTo16x9 } from "./lib/frames.js";
 import { armJob, clipId, createJob, publicJob, runJob, tourId, validateChain, TourError } from "./lib/tour.js";
 import { costPerSecond, downloadVideo, extractVideoUri, pollOperation, startVideo } from "./lib/veo.js";
+import { MemoryStore } from "./lib/store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GENERATED_DIR = path.join(__dirname, "public", "generated");
-const UPLOADS_DIR = path.join(__dirname, "public", "uploads");
-const CLIPS_DIR = path.join(__dirname, "public", "clips");
-const META_FILE = path.join(__dirname, "pages.json");
+const DIST_DIR = path.join(__dirname, "dist");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
@@ -40,36 +37,49 @@ if (!GEMINI_API_KEY) {
   console.error("\n⚠️  Manca GEMINI_API_KEY. Copia .env.example in .env e inserisci la tua chiave.\n");
 }
 
-await fs.mkdir(GENERATED_DIR, { recursive: true });
-await fs.mkdir(CLIPS_DIR, { recursive: true });
+const MEMORY_CAP_MB = Number(process.env.MEMORY_CAP_MB) || 512;
+const MAX_PAGES_META = 5000;
 
-// Le foto caricate sono usa-e-getta: a ogni avvio si riparte da zero.
-const removedUploads = await clearUploads(UPLOADS_DIR);
-if (removedUploads > 0) {
-  console.log(`🧹 Rimosse ${removedUploads} foto caricate da una sessione precedente.`);
-}
+// Immagini e clip vivono qui e solo qui: un riavvio le perde, per scelta.
+const assets = new MemoryStore({ capBytes: MEMORY_CAP_MB * 1024 * 1024 });
 
-// --- Tiny JSON "database" for page metadata (id -> {parentId, parentClick, initialQuery}) ---
-let pagesMeta = {};
-if (fssync.existsSync(META_FILE)) {
-  try {
-    pagesMeta = JSON.parse(await fs.readFile(META_FILE, "utf-8"));
-  } catch {
-    pagesMeta = {};
+// validateChain() legge i metadati con la sintassi pagesMeta[id], quindi
+// l'oggetto resta un oggetto; l'ordine di inserimento lo teniamo a parte per
+// poter buttare i più vecchi quando si supera il tetto.
+const pagesMeta = Object.create(null);
+const metaOrder = [];
+function rememberPage(id, meta) {
+  if (!(id in pagesMeta)) metaOrder.push(id);
+  pagesMeta[id] = meta;
+  while (metaOrder.length > MAX_PAGES_META) {
+    delete pagesMeta[metaOrder.shift()];
   }
 }
-async function saveMeta() {
-  await fs.writeFile(META_FILE, JSON.stringify(pagesMeta, null, 2));
+
+function assetUrl(id) {
+  return `/api/asset/${id}`;
 }
 
-function imagePathFor(id) {
-  return path.join(GENERATED_DIR, `${id}.png`);
-}
-
-async function pageDimensions(imgPath) {
+async function imageDimensions(buffer) {
   const sharp = (await import("sharp")).default;
-  const meta = await sharp(imgPath).metadata();
+  const meta = await sharp(buffer).metadata();
   return { width: meta.width, height: meta.height };
+}
+
+// Un asset che serviva ancora ma è uscito dalla memoria non è un errore
+// generico: il client deve poter dire all'utente cos'è successo.
+class AssetGoneError extends Error {
+  constructor(id) {
+    super("Una pagina del percorso è uscita dalla memoria del server.");
+    this.name = "AssetGoneError";
+    this.id = id;
+  }
+}
+
+function requireAsset(id) {
+  const entry = assets.get(id);
+  if (!entry) throw new AssetGoneError(id);
+  return entry;
 }
 
 // --- Composite a red ring + dot marker onto a PNG using an SVG overlay (no native deps) ---
@@ -166,10 +176,6 @@ const tours = new Map();
 // due tour diversi che condividono una transizione non devono pagarla due volte.
 const clipsInFlight = new Map();
 
-function clipPathFor(id) {
-  return path.join(CLIPS_DIR, `${id}.mp4`);
-}
-
 async function generateClip(clip) {
   const id = clipId({
     fromId: clip.fromId,
@@ -178,13 +184,10 @@ async function generateClip(clip) {
     durationSeconds: VEO_DURATION_SECONDS,
     resolution: VEO_RESOLUTION,
   });
-  const file = clipPathFor(id);
-  const partFile = `${file}.part`;
-  const url = `/clips/${id}.mp4`;
 
-  // già generata in passato: nessuna chiamata, nessun costo
-  if (fssync.existsSync(file) && fssync.statSync(file).size > 0) {
-    return url;
+  // già generata in questa sessione: nessuna chiamata, nessun costo
+  if (assets.has(id)) {
+    return assetUrl(id);
   }
 
   // già in generazione (magari per un altro tour): agganciati alla stessa promise
@@ -194,8 +197,8 @@ async function generateClip(clip) {
   }
 
   const promise = serializeVideo(async () => {
-    const firstFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.fromId)));
-    const lastFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.toId)));
+    const firstFrame = await padTo16x9(requireAsset(clip.fromId).buffer);
+    const lastFrame = await padTo16x9(requireAsset(clip.toId).buffer);
 
     const operationName = await startVideo({
       apiKey: GEMINI_API_KEY,
@@ -210,15 +213,8 @@ async function generateClip(clip) {
     const operation = await pollOperation({ apiKey: GEMINI_API_KEY, name: operationName });
     const video = await downloadVideo({ apiKey: GEMINI_API_KEY, uri: extractVideoUri(operation) });
 
-    // scrittura atomica: mai un .mp4 troncato scambiato per una clip valida
-    try {
-      await fs.writeFile(partFile, video);
-      await fs.rename(partFile, file);
-    } catch (err) {
-      await fs.rm(partFile, { force: true }).catch(() => {});
-      throw err;
-    }
-    return url;
+    assets.put(id, { buffer: video, contentType: "video/mp4" });
+    return assetUrl(id);
   }).finally(() => {
     // sia in caso di successo che di fallimento: una clip fallita deve poter essere ritentata
     clipsInFlight.delete(id);
@@ -231,7 +227,24 @@ async function generateClip(clip) {
 // --- Express app ---
 const app = express();
 app.use(express.json({ limit: "12mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+
+app.get("/api/asset/:id", (req, res) => {
+  const id = req.params.id;
+  if (!isPageId(id)) {
+    return res.status(400).json({ error: "identificativo non valido" });
+  }
+  const entry = assets.get(id);
+  if (!entry) {
+    if (assets.wasEvicted(id)) {
+      return res.status(410).json({ error: "asset non più in memoria" });
+    }
+    return res.status(404).json({ error: "asset non trovato" });
+  }
+  res.setHeader("Content-Type", entry.contentType);
+  // gli id sono content-addressed: a parità di id il contenuto non cambia mai
+  res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+  return res.end(entry.buffer);
+});
 
 app.post("/api/page", async (req, res) => {
   try {
@@ -255,30 +268,30 @@ app.post("/api/page", async (req, res) => {
       if (hasPhoto) {
         const decoded = await decodePhoto(photo);
         normalized = await normalizePhoto(decoded.buffer);
-        const saved = await savePhoto(UPLOADS_DIR, normalized.buffer);
-        sourcePhoto = saved.id;
+        sourcePhoto = photoHash(normalized.buffer);
       }
 
       const id = firstPageId({ mode, photo: sourcePhoto || "", query: q });
-      const imgPath = imagePathFor(id);
 
-      if (!fssync.existsSync(imgPath) || fssync.statSync(imgPath).size === 0) {
+      if (!assets.has(id)) {
         if (mode === MODES.PHOTO_AS_IS) {
           // nessuna chiamata a Gemini: la foto normalizzata è già la pagina 1
-          await fs.writeFile(imgPath, normalized.buffer);
+          assets.put(id, { buffer: normalized.buffer, contentType: "image/png" });
         } else {
           await serialize(async () => {
             const buf = await callGeminiImage({
               promptText: hasPhoto ? photoPagePrompt(hasQuery ? q : null) : firstPagePrompt(q),
               referenceImageBase64: hasPhoto ? normalized.buffer.toString("base64") : undefined,
             });
-            await fs.writeFile(imgPath, buf);
+            assets.put(id, { buffer: buf, contentType: "image/png" });
           });
         }
       }
 
-      const { width, height } = await pageDimensions(imgPath);
-      pagesMeta[id] = {
+      const { width, height } = await imageDimensions(requireAsset(id).buffer);
+      const page = {
+        id,
+        imageUrl: assetUrl(id),
         parentId: null,
         parentClick: null,
         initialQuery: hasQuery ? q : null,
@@ -287,21 +300,17 @@ app.post("/api/page", async (req, res) => {
         width,
         height,
       };
-      await saveMeta();
-
-      return res.json({
-        page: {
-          id,
-          imageUrl: `/generated/${id}.png`,
-          parentId: null,
-          parentClick: null,
-          initialQuery: hasQuery ? q : null,
-          style,
-          sourcePhoto,
-          width,
-          height,
-        },
+      rememberPage(id, {
+        parentId: null,
+        parentClick: null,
+        initialQuery: page.initialQuery,
+        style,
+        sourcePhoto,
+        width,
+        height,
       });
+
+      return res.json({ page });
     }
 
     // --- Child page ---
@@ -313,9 +322,14 @@ app.post("/api/page", async (req, res) => {
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
         return res.status(400).json({ error: "coordinate fuori range" });
       }
-      const parentImgPath = imagePathFor(parentId);
-      if (!fssync.existsSync(parentImgPath)) {
-        return res.status(404).json({ error: "pagina padre non trovata" });
+      const parentEntry = assets.get(parentId);
+      if (!parentEntry) {
+        const gone = assets.wasEvicted(parentId);
+        return res.status(gone ? 410 : 404).json({
+          error: gone
+            ? "La pagina di partenza è uscita dalla memoria: ricomincia da un nuovo tema."
+            : "pagina padre non trovata",
+        });
       }
 
       // lo stile si eredita dal padre: mai preso dal client
@@ -324,22 +338,22 @@ app.post("/api/page", async (req, res) => {
       const sourcePhoto = parentMeta.sourcePhoto || null;
 
       const id = childPageId(parentId, x, y);
-      const imgPath = imagePathFor(id);
 
-      if (!fssync.existsSync(imgPath) || fssync.statSync(imgPath).size === 0) {
+      if (!assets.has(id)) {
         await serialize(async () => {
-          const parentBuf = await fs.readFile(parentImgPath);
-          const markedBuf = await compositeMarker(parentBuf, x, y);
+          const markedBuf = await compositeMarker(parentEntry.buffer, x, y);
           const buf = await callGeminiImage({
             promptText: promptForChild(style),
             referenceImageBase64: markedBuf.toString("base64"),
           });
-          await fs.writeFile(imgPath, buf);
+          assets.put(id, { buffer: buf, contentType: "image/png" });
         });
       }
 
-      const { width, height } = await pageDimensions(imgPath);
-      pagesMeta[id] = {
+      const { width, height } = await imageDimensions(requireAsset(id).buffer);
+      const page = {
+        id,
+        imageUrl: assetUrl(id),
         parentId,
         parentClick: { x, y },
         initialQuery: null,
@@ -348,25 +362,24 @@ app.post("/api/page", async (req, res) => {
         width,
         height,
       };
-      await saveMeta();
-
-      return res.json({
-        page: {
-          id,
-          imageUrl: `/generated/${id}.png`,
-          parentId,
-          parentClick: { x, y },
-          initialQuery: null,
-          style,
-          sourcePhoto,
-          width,
-          height,
-        },
+      rememberPage(id, {
+        parentId,
+        parentClick: { x, y },
+        initialQuery: null,
+        style,
+        sourcePhoto,
+        width,
+        height,
       });
+
+      return res.json({ page });
     }
 
     return res.status(400).json({ error: "corpo della richiesta non valido" });
   } catch (err) {
+    if (err instanceof AssetGoneError) {
+      return res.status(410).json({ error: err.message });
+    }
     if (err instanceof PhotoError) {
       return res.status(400).json({ error: err.message });
     }
@@ -427,6 +440,17 @@ app.get("/api/tour/:tourId", (req, res) => {
   }
   return res.json(publicJob(job));
 });
+
+if (fssync.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  // qualsiasi rotta non-API restituisce l'index: l'app è una SPA
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api/")) return next();
+    return res.sendFile(path.join(DIST_DIR, "index.html"));
+  });
+} else {
+  console.warn("\n⚠️  Manca dist/. Lancia `npm run build` (o `npm run dev` per lo sviluppo).\n");
+}
 
 app.listen(PORT, () => {
   console.log(`\n📖 Flipbook clone in ascolto su http://localhost:${PORT}\n`);
