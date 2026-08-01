@@ -1,8 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import sharp from "sharp";
 import {
   PhotoError,
@@ -10,8 +7,6 @@ import {
   MAX_EDGE,
   decodePhoto,
   normalizePhoto,
-  savePhoto,
-  clearUploads,
 } from "../lib/photo.js";
 
 async function makePng(width, height) {
@@ -84,63 +79,10 @@ test("normalizePhoto conserva l'aspect ratio verticale", async () => {
   assert.equal(out.width, 800);
 });
 
-test("savePhoto scrive il file una volta sola e restituisce sempre lo stesso id", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photo-test-"));
-  try {
-    const png = await makePng(40, 40);
-    const first = await savePhoto(dir, png);
-    assert.match(first.id, /^[a-f0-9]{24}$/);
-    assert.equal(first.file, path.join(dir, `${first.id}.png`));
-
-    const before = (await fs.stat(first.file)).mtimeMs;
-    const second = await savePhoto(dir, png);
-    assert.equal(second.id, first.id);
-    assert.equal((await fs.stat(second.file)).mtimeMs, before);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("clearUploads svuota la cartella delle foto caricate", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photo-clear-"));
-  try {
-    await savePhoto(dir, await makePng(20, 20));
-    await savePhoto(dir, await makePng(30, 30));
-    assert.equal((await fs.readdir(dir)).length, 2);
-
-    const removed = await clearUploads(dir);
-
-    assert.equal(removed, 2);
-    assert.deepEqual(await fs.readdir(dir), []);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("clearUploads crea la cartella se non esiste e non lancia", async () => {
-  const parent = await fs.mkdtemp(path.join(os.tmpdir(), "photo-clear-"));
-  const dir = path.join(parent, "uploads-mai-esistita");
-  try {
-    const removed = await clearUploads(dir);
-    assert.equal(removed, 0);
-    assert.deepEqual(await fs.readdir(dir), []);
-  } finally {
-    await fs.rm(parent, { recursive: true, force: true });
-  }
-});
-
-test("clearUploads lascia intatte le sottocartelle e i file non-png", async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "photo-clear-"));
-  try {
-    await savePhoto(dir, await makePng(20, 20));
-    await fs.mkdir(path.join(dir, "sottocartella"));
-    await fs.writeFile(path.join(dir, "note.txt"), "non toccarmi");
-
-    const removed = await clearUploads(dir);
-
-    assert.equal(removed, 1);
-    assert.deepEqual((await fs.readdir(dir)).sort(), ["note.txt", "sottocartella"]);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
+test("lib/photo non espone più funzioni che toccano il disco", async () => {
+  const photo = await import("../lib/photo.js");
+  assert.equal(photo.savePhoto, undefined);
+  assert.equal(photo.clearUploads, undefined);
+  assert.equal(typeof photo.decodePhoto, "function");
+  assert.equal(typeof photo.normalizePhoto, "function");
 });
