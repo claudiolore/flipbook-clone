@@ -378,9 +378,13 @@ for (const video of [els.tourVideoA, els.tourVideoB]) {
 
 async function pollTour() {
   if (!tour.id) return;
+  const requestedId = tour.id;
   try {
-    const res = await fetch(`/api/tour/${tour.id}`);
+    const res = await fetch(`/api/tour/${requestedId}`);
     const data = await res.json();
+    // nel frattempo il tour potrebbe essere stato chiuso o sostituito: questa
+    // risposta non è più quella giusta, non tocchiamo lo stato né riarmiamo
+    if (requestedId !== tour.id) return;
     if (res.ok) {
       tour.clips = data.clips;
       tour.status = data.status;
@@ -393,6 +397,7 @@ async function pollTour() {
   } catch {
     // una lettura persa non è grave: si riprova al giro dopo
   }
+  if (requestedId !== tour.id) return;
   if (tour.status === "pending" || tour.status === "running") {
     tour.pollTimer = setTimeout(pollTour, 3000);
   }
@@ -408,6 +413,9 @@ function closeTour() {
     video.load();
   }
   els.tourOverlay.hidden = true;
+  // render() rimette tourBtn nello stato giusto (era stato disabilitato a
+  // mano all'avvio del tour e non viene più toccato finché l'overlay è aperto)
+  render();
 }
 
 els.tourClose.addEventListener("click", closeTour);
@@ -437,6 +445,10 @@ els.tourBtn.addEventListener("click", async () => {
     );
     if (!ok) return;
 
+    // disabilitato subito: un doppio click qui manderebbe due POST, cioè due
+    // addebiti, prima ancora che l'overlay compaia
+    els.tourBtn.disabled = true;
+
     const res = await fetch("/api/tour", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -455,6 +467,8 @@ els.tourBtn.addEventListener("click", async () => {
     pollTour();
   } catch (err) {
     showError("Video non avviato: " + err.message);
+    // l'overlay non si è aperto: il bottone torna cliccabile per un altro tentativo
+    els.tourBtn.disabled = false;
   }
 });
 
