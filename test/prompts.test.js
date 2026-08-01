@@ -51,3 +51,40 @@ test("promptForChild seleziona il prompt in base allo stile", () => {
   assert.equal(promptForChild("illustration"), childPagePrompt());
   assert.equal(promptForChild(undefined), childPagePrompt());
 });
+
+import { PROMPT_VERSION, regionLabel, transitionPrompt } from "../lib/prompts.js";
+
+test("PROMPT_VERSION è una stringa non vuota", () => {
+  assert.equal(typeof PROMPT_VERSION, "string");
+  assert.ok(PROMPT_VERSION.length > 0);
+});
+
+test("regionLabel copre i nove settori", () => {
+  assert.equal(regionLabel(0.1, 0.1), "upper left");
+  assert.equal(regionLabel(0.5, 0.1), "upper centre");
+  assert.equal(regionLabel(0.9, 0.1), "upper right");
+  assert.equal(regionLabel(0.1, 0.5), "middle left");
+  assert.equal(regionLabel(0.5, 0.5), "dead centre");
+  assert.equal(regionLabel(0.9, 0.5), "middle right");
+  assert.equal(regionLabel(0.1, 0.9), "lower left");
+  assert.equal(regionLabel(0.5, 0.9), "lower centre");
+  assert.equal(regionLabel(0.9, 0.9), "lower right");
+});
+
+test("transitionPrompt nomina la regione del click", () => {
+  const p = transitionPrompt("illustration", { x: 0.9, y: 0.9 });
+  assert.match(p, /lower right/);
+  assert.doesNotMatch(p, /upper left/);
+});
+
+test("transitionPrompt usa lo stile giusto", () => {
+  assert.match(transitionPrompt("illustration", { x: 0.5, y: 0.5 }), /Painting style/);
+  assert.match(transitionPrompt("photo", { x: 0.5, y: 0.5 }), /Photographic style/);
+});
+
+test("transitionPrompt chiede un movimento unico, silenzioso e senza marker", () => {
+  const p = transitionPrompt("illustration", { x: 0.5, y: 0.5 });
+  assert.match(p, /no cuts/i);
+  assert.match(p, /silent/i);
+  assert.match(p, /red circle/i);
+});
