@@ -294,6 +294,7 @@ const tour = {
   speed: 2,
   pollTimer: null,
   waitingFor: null, // indice della clip che stiamo aspettando
+  gone: false, // il job non esiste più lato server: il messaggio di recupero non va toccato
 };
 
 let videoConfig = null;
@@ -338,7 +339,11 @@ function playClip(i) {
   }
   if (clip.status !== "ready") {
     tour.waitingFor = i;
-    showWaiting(`Genero la clip ${i + 1} di ${tour.clips.length}…`);
+    // se il tour è "gone" non arriverà mai più nessuna clip: il messaggio di
+    // recupero già mostrato non va sovrascritto con un'attesa che non finirà
+    if (!tour.gone) {
+      showWaiting(`Genero la clip ${i + 1} di ${tour.clips.length}…`);
+    }
     return;
   }
 
@@ -378,10 +383,8 @@ async function pollTour() {
   if (!tour.id) return;
   const requestedId = tour.id;
   let res;
-  let data;
   try {
     res = await fetch(`/api/tour/${requestedId}`);
-    data = await res.json();
   } catch {
     // una richiesta persa in rete non è grave: si riprova al giro dopo
     if (requestedId !== tour.id) return;
@@ -395,11 +398,16 @@ async function pollTour() {
   // risposta non è più quella giusta, non tocchiamo lo stato né riarmiamo
   if (requestedId !== tour.id) return;
 
+  // il controllo di res.ok va fatto PRIMA di leggere il corpo: un 502/504 di
+  // un proxy intermedio arriva come HTML, non JSON, e res.json() su quel
+  // corpo lancerebbe finendo nel ramo del "blip di rete" qui sopra, che
+  // riprova all'infinito — esattamente il sintomo che questo ramo doveva togliere
   if (!res.ok) {
     // il job non esiste più lato server (es. riavvio a metà tour): non
     // tornerà mai "pronto" da solo, quindi niente altro polling. Le clip
     // già generate restano su disco, pronte per essere riusate.
     tour.waitingFor = null;
+    tour.gone = true;
     showWaiting(
       "Il video non è più disponibile: il server potrebbe essere ripartito. " +
         "Chiudi e premi di nuovo 🎬 Video: riprenderà dalle clip già generate su disco.",
@@ -407,6 +415,7 @@ async function pollTour() {
     return;
   }
 
+  const data = await res.json();
   tour.clips = data.clips;
   tour.status = data.status;
   updateTourBar();
@@ -423,6 +432,7 @@ function closeTour() {
   clearTimeout(tour.pollTimer);
   tour.pollTimer = null;
   tour.id = null;
+  tour.gone = false;
   for (const video of [els.tourVideoA, els.tourVideoB]) {
     video.pause();
     video.removeAttribute("src");
@@ -483,6 +493,7 @@ els.tourBtn.addEventListener("click", async () => {
     tour.status = data.status;
     tour.index = 0;
     tour.waitingFor = null;
+    tour.gone = false;
     els.tourOverlay.hidden = false;
     playClip(0);
     pollTour();
