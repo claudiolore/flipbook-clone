@@ -14,7 +14,7 @@ const META = {
 };
 
 test("clipId è deterministico e sensibile a ogni input", () => {
-  const base = { fromId: A, toId: B, model: "veo-lite", durationSeconds: 4 };
+  const base = { fromId: A, toId: B, model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.match(clipId(base), /^[a-f0-9]{24}$/);
   assert.equal(clipId(base), clipId({ ...base }));
   assert.notEqual(clipId(base), clipId({ ...base, toId: C }));
@@ -23,17 +23,23 @@ test("clipId è deterministico e sensibile a ogni input", () => {
   assert.notEqual(clipId(base), clipId({ ...base, durationSeconds: 8 }));
 });
 
+test("clipId cambia con la risoluzione: 720p e 1080p non condividono la cache", () => {
+  const base = { fromId: A, toId: B, model: "veo-lite", durationSeconds: 4, resolution: "720p" };
+  assert.notEqual(clipId(base), clipId({ ...base, resolution: "1080p" }));
+});
+
 test("clipId non è simmetrico: A→B è diverso da B→A", () => {
-  const args = { model: "veo-lite", durationSeconds: 4 };
+  const args = { model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.notEqual(clipId({ fromId: A, toId: B, ...args }), clipId({ fromId: B, toId: A, ...args }));
 });
 
-test("tourId dipende dalla catena, dal modello e dalla durata", () => {
-  const base = { pageIds: [A, B, C], model: "veo-lite", durationSeconds: 4 };
+test("tourId dipende dalla catena, dal modello, dalla durata e dalla risoluzione", () => {
+  const base = { pageIds: [A, B, C], model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.match(tourId(base), /^[a-f0-9]{24}$/);
   assert.equal(tourId(base), tourId({ ...base }));
   assert.notEqual(tourId(base), tourId({ ...base, pageIds: [A, B] }));
   assert.notEqual(tourId(base), tourId({ ...base, durationSeconds: 6 }));
+  assert.notEqual(tourId(base), tourId({ ...base, resolution: "1080p" }));
 });
 
 test("validateChain restituisce una transizione per coppia", () => {

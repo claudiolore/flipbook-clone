@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { VERSION, normalize, hash, photoHash, firstPageId, childPageId } from "../lib/ids.js";
+import { VERSION, normalize, hash, photoHash, firstPageId, childPageId, isPageId } from "../lib/ids.js";
 
 test("VERSION è v3", () => {
   assert.equal(VERSION, "v3");
@@ -59,4 +59,16 @@ test("childPageId dipende da padre e coordinate arrotondate a 2 decimali", () =>
   assert.equal(childPageId("p", 0.5, 0.25), childPageId("p", 0.501, 0.2499));
   assert.notEqual(childPageId("p", 0.5, 0.25), childPageId("p", 0.6, 0.25));
   assert.notEqual(childPageId("p", 0.5, 0.25), childPageId("q", 0.5, 0.25));
+});
+
+test("isPageId accetta solo 24 caratteri esadecimali minuscoli", () => {
+  assert.equal(isPageId(hash("qualsiasi cosa")), true);
+  assert.equal(isPageId("a".repeat(24)), true);
+  assert.equal(isPageId("A".repeat(24)), false, "maiuscole non valide");
+  assert.equal(isPageId("a".repeat(23)), false, "troppo corto");
+  assert.equal(isPageId("a".repeat(25)), false, "troppo lungo");
+  assert.equal(isPageId("g".repeat(24)), false, "non esadecimale");
+  assert.equal(isPageId(null), false);
+  assert.equal(isPageId(undefined), false);
+  assert.equal(isPageId(123), false);
 });
