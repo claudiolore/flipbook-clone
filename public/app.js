@@ -306,9 +306,6 @@ async function getVideoConfig() {
   return videoConfig;
 }
 
-function activeVideo() {
-  return els.tourVideoA.hidden ? els.tourVideoB : els.tourVideoA;
-}
 function idleVideo() {
   return els.tourVideoA.hidden ? els.tourVideoA : els.tourVideoB;
 }
@@ -349,7 +346,8 @@ function playClip(i) {
   els.tourWaiting.hidden = true;
 
   // l'elemento da mostrare e quello da nascondere si scelgono PRIMA di
-  // toccare hidden: activeVideo() si legge da hidden e cambierebbe risposta
+  // toccare hidden: idleVideo() si legge da hidden e darebbe la risposta
+  // sbagliata se la richiamassimo dopo aver già cambiato quel flag
   const video = idleVideo();
   const other = video === els.tourVideoA ? els.tourVideoB : els.tourVideoA;
 
@@ -379,25 +377,43 @@ for (const video of [els.tourVideoA, els.tourVideoB]) {
 async function pollTour() {
   if (!tour.id) return;
   const requestedId = tour.id;
+  let res;
+  let data;
   try {
-    const res = await fetch(`/api/tour/${requestedId}`);
-    const data = await res.json();
-    // nel frattempo il tour potrebbe essere stato chiuso o sostituito: questa
-    // risposta non è più quella giusta, non tocchiamo lo stato né riarmiamo
-    if (requestedId !== tour.id) return;
-    if (res.ok) {
-      tour.clips = data.clips;
-      tour.status = data.status;
-      updateTourBar();
-      // se stavamo aspettando proprio questa clip, ripartiamo
-      if (tour.waitingFor !== null && tour.clips[tour.waitingFor]?.status !== "pending") {
-        playClip(tour.waitingFor);
-      }
-    }
+    res = await fetch(`/api/tour/${requestedId}`);
+    data = await res.json();
   } catch {
-    // una lettura persa non è grave: si riprova al giro dopo
+    // una richiesta persa in rete non è grave: si riprova al giro dopo
+    if (requestedId !== tour.id) return;
+    if (tour.status === "pending" || tour.status === "running") {
+      tour.pollTimer = setTimeout(pollTour, 3000);
+    }
+    return;
   }
+
+  // nel frattempo il tour potrebbe essere stato chiuso o sostituito: questa
+  // risposta non è più quella giusta, non tocchiamo lo stato né riarmiamo
   if (requestedId !== tour.id) return;
+
+  if (!res.ok) {
+    // il job non esiste più lato server (es. riavvio a metà tour): non
+    // tornerà mai "pronto" da solo, quindi niente altro polling. Le clip
+    // già generate restano su disco, pronte per essere riusate.
+    tour.waitingFor = null;
+    showWaiting(
+      "Il video non è più disponibile: il server potrebbe essere ripartito. " +
+        "Chiudi e premi di nuovo 🎬 Video: riprenderà dalle clip già generate su disco.",
+    );
+    return;
+  }
+
+  tour.clips = data.clips;
+  tour.status = data.status;
+  updateTourBar();
+  // se stavamo aspettando proprio questa clip, ripartiamo
+  if (tour.waitingFor !== null && tour.clips[tour.waitingFor]?.status !== "pending") {
+    playClip(tour.waitingFor);
+  }
   if (tour.status === "pending" || tour.status === "running") {
     tour.pollTimer = setTimeout(pollTour, 3000);
   }
@@ -438,9 +454,14 @@ els.tourBtn.addEventListener("click", async () => {
   try {
     const cfg = await getVideoConfig();
     const transizioni = pageIds.length - 1;
-    const costo = (transizioni * cfg.durationSeconds * cfg.costPerSecondUsd).toFixed(2);
+    const rigaPrezzo =
+      cfg.costPerSecondUsd == null
+        ? `Prezzo sconosciuto: il modello "${cfg.model}" non è nel listino prezzi.`
+        : `${transizioni} transizioni × ${cfg.durationSeconds}s ≈ $${(
+            transizioni * cfg.durationSeconds * cfg.costPerSecondUsd
+          ).toFixed(2)}`;
     const ok = confirm(
-      `${transizioni} transizioni × ${cfg.durationSeconds}s ≈ $${costo}\n` +
+      `${rigaPrezzo}\n` +
         `Le clip già generate non si pagano di nuovo.\n\nGenero il video?`,
     );
     if (!ok) return;
