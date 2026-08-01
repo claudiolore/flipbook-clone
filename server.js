@@ -7,16 +7,23 @@ import { fileURLToPath } from "node:url";
 
 import { firstPageId, childPageId } from "./lib/ids.js";
 import { MODES, resolveMode, styleForMode } from "./lib/modes.js";
-import { firstPagePrompt, photoPagePrompt, promptForChild } from "./lib/prompts.js";
+import { firstPagePrompt, photoPagePrompt, promptForChild, transitionPrompt } from "./lib/prompts.js";
 import { PhotoError, clearUploads, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
+import { padTo16x9 } from "./lib/frames.js";
+import { armJob, clipId, createJob, publicJob, runJob, tourId, validateChain, TourError } from "./lib/tour.js";
+import { costPerSecond, downloadVideo, extractVideoUri, pollOperation, startVideo } from "./lib/veo.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GENERATED_DIR = path.join(__dirname, "public", "generated");
 const UPLOADS_DIR = path.join(__dirname, "public", "uploads");
+const CLIPS_DIR = path.join(__dirname, "public", "clips");
 const META_FILE = path.join(__dirname, "pages.json");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
+const VEO_MODEL = process.env.VEO_MODEL || "veo-3.1-lite-generate-preview";
+const VEO_DURATION_SECONDS = Number(process.env.VEO_DURATION_SECONDS || 4);
+const VEO_RESOLUTION = process.env.VEO_RESOLUTION || "720p";
 const PORT = process.env.PORT || 3000;
 
 if (!GEMINI_API_KEY) {
@@ -24,6 +31,7 @@ if (!GEMINI_API_KEY) {
 }
 
 await fs.mkdir(GENERATED_DIR, { recursive: true });
+await fs.mkdir(CLIPS_DIR, { recursive: true });
 
 // Le foto caricate sono usa-e-getta: a ogni avvio si riparte da zero.
 const removedUploads = await clearUploads(UPLOADS_DIR);
@@ -131,6 +139,49 @@ function serialize(fn) {
   const run = generationTail.then(fn, fn);
   generationTail = run.catch(() => {});
   return run;
+}
+
+// --- Video del percorso: un job per catena, una clip alla volta ---
+const tours = new Map();
+
+function clipPathFor(id) {
+  return path.join(CLIPS_DIR, `${id}.mp4`);
+}
+
+async function generateClip(clip) {
+  const id = clipId({
+    fromId: clip.fromId,
+    toId: clip.toId,
+    model: VEO_MODEL,
+    durationSeconds: VEO_DURATION_SECONDS,
+  });
+  const file = clipPathFor(id);
+  const url = `/clips/${id}.mp4`;
+
+  // già generata in passato: nessuna chiamata, nessun costo
+  if (fssync.existsSync(file) && fssync.statSync(file).size > 0) {
+    return url;
+  }
+
+  return serialize(async () => {
+    const firstFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.fromId)));
+    const lastFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.toId)));
+
+    const operationName = await startVideo({
+      apiKey: GEMINI_API_KEY,
+      model: VEO_MODEL,
+      prompt: transitionPrompt(clip.style, clip.click),
+      firstFrame,
+      lastFrame,
+      durationSeconds: VEO_DURATION_SECONDS,
+      resolution: VEO_RESOLUTION,
+    });
+
+    const operation = await pollOperation({ apiKey: GEMINI_API_KEY, name: operationName });
+    const video = await downloadVideo({ apiKey: GEMINI_API_KEY, uri: extractVideoUri(operation) });
+    await fs.writeFile(file, video);
+    return url;
+  });
 }
 
 // --- Express app ---
@@ -278,6 +329,58 @@ app.post("/api/page", async (req, res) => {
     console.error(err);
     return res.status(500).json({ error: err.message || "errore di generazione" });
   }
+});
+
+app.get("/api/video-config", (_req, res) => {
+  res.json({
+    model: VEO_MODEL,
+    durationSeconds: VEO_DURATION_SECONDS,
+    resolution: VEO_RESOLUTION,
+    costPerSecondUsd: costPerSecond(VEO_MODEL, VEO_RESOLUTION),
+  });
+});
+
+app.post("/api/tour", async (req, res) => {
+  try {
+    const pairs = validateChain(req.body?.pageIds, pagesMeta);
+    const id = tourId({
+      pageIds: req.body.pageIds,
+      model: VEO_MODEL,
+      durationSeconds: VEO_DURATION_SECONDS,
+    });
+
+    let job = tours.get(id);
+    if (!job) {
+      job = createJob({ id, pairs });
+      tours.set(id, job);
+    }
+
+    // un job già in corso non si tocca; uno finito male si riarma e riparte
+    if (job.status !== "running") {
+      armJob(job);
+      runJob(job, generateClip).catch((err) => console.error("tour", id, err));
+    }
+
+    return res.json(publicJob(job));
+  } catch (err) {
+    if (err instanceof TourError) {
+      return res.status(400).json({ error: err.message });
+    }
+    console.error(err);
+    return res.status(500).json({ error: err.message || "errore del video" });
+  }
+});
+
+app.get("/api/tour/:tourId", (req, res) => {
+  const id = req.params.tourId;
+  if (!/^[a-f0-9]{24}$/.test(id)) {
+    return res.status(400).json({ error: "tourId non valido" });
+  }
+  const job = tours.get(id);
+  if (!job) {
+    return res.status(404).json({ error: "tour non trovato" });
+  }
+  return res.json(publicJob(job));
 });
 
 app.listen(PORT, () => {
