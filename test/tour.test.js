@@ -73,3 +73,81 @@ test("uno stile diverso da photo ricade su illustration", () => {
   const strano = { ...META, [B]: { parentId: A, parentClick: { x: 0.5, y: 0.5 }, style: undefined } };
   assert.equal(validateChain([A, B], strano)[0].style, "illustration");
 });
+
+import { armJob, createJob, publicJob, runJob } from "../lib/tour.js";
+
+const PAIRS = [
+  { fromId: A, toId: B, click: { x: 0.2, y: 0.8 }, style: "illustration" },
+  { fromId: B, toId: C, click: { x: 0.7, y: 0.1 }, style: "photo" },
+];
+
+test("createJob parte con tutte le clip in attesa", () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  assert.equal(job.status, "pending");
+  assert.equal(job.clips.length, 2);
+  assert.deepEqual(job.clips.map((c) => c.index), [0, 1]);
+  assert.ok(job.clips.every((c) => c.status === "pending" && c.url === null && c.error === null));
+  assert.equal(job.clips[1].style, "photo");
+});
+
+test("publicJob espone solo ciò che serve al client", () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  const vista = publicJob(job);
+  assert.equal(vista.tourId, "t1");
+  assert.equal(vista.status, "pending");
+  assert.deepEqual(Object.keys(vista.clips[0]).sort(), ["error", "index", "status", "url"]);
+});
+
+test("runJob genera le clip in ordine e chiude il job", async () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  const ordine = [];
+  await runJob(job, async (clip) => {
+    ordine.push(clip.index);
+    return `/clips/${clip.index}.mp4`;
+  });
+  assert.deepEqual(ordine, [0, 1]);
+  assert.equal(job.status, "done");
+  assert.deepEqual(job.clips.map((c) => c.status), ["ready", "ready"]);
+  assert.equal(job.clips[1].url, "/clips/1.mp4");
+});
+
+test("runJob si ferma alla prima clip fallita e tiene le precedenti", async () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  await runJob(job, async (clip) => {
+    if (clip.index === 1) throw new Error("Veo giù");
+    return "/clips/0.mp4";
+  });
+  assert.equal(job.status, "error");
+  assert.deepEqual(job.clips.map((c) => c.status), ["ready", "error"]);
+  assert.equal(job.clips[0].url, "/clips/0.mp4");
+  assert.equal(job.clips[1].error, "Veo giù");
+});
+
+test("runJob salta le clip già pronte", async () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  job.clips[0].status = "ready";
+  job.clips[0].url = "/clips/gia-c-e.mp4";
+  const generate = [];
+  await runJob(job, async (clip) => {
+    generate.push(clip.index);
+    return "/clips/1.mp4";
+  });
+  assert.deepEqual(generate, [1]);
+  assert.equal(job.clips[0].url, "/clips/gia-c-e.mp4");
+});
+
+test("armJob ripulisce le clip fallite senza toccare quelle pronte", () => {
+  const job = createJob({ id: "t1", pairs: PAIRS });
+  job.status = "error";
+  job.clips[0].status = "ready";
+  job.clips[0].url = "/clips/0.mp4";
+  job.clips[1].status = "error";
+  job.clips[1].error = "Veo giù";
+
+  armJob(job);
+
+  assert.equal(job.status, "pending");
+  assert.equal(job.clips[0].status, "ready");
+  assert.equal(job.clips[1].status, "pending");
+  assert.equal(job.clips[1].error, null);
+});
