@@ -223,7 +223,34 @@ test("un fetch che va in timeout diventa un VeoError leggibile, non un AbortErro
   );
 });
 
-test("pollOperation non resta bloccato per sempre se una singola fetch va in timeout: diventa un VeoError", async () => {
+test("pollOperation non abbandona la clip al primo timeout di una singola fetch: ripete finché una risposta arriva", async () => {
+  let chiamate = 0;
+  const op = await pollOperation({
+    apiKey: "K",
+    name: "op",
+    fetchImpl: async () => {
+      chiamate += 1;
+      if (chiamate === 1) {
+        const err = new Error("timed out");
+        err.name = "TimeoutError";
+        throw err;
+      }
+      return jsonResponse({ done: true, response: { ok: 1 } });
+    },
+    sleep: async () => {},
+    intervalMs: 10,
+    timeoutMs: 1000,
+    now: () => 0,
+  });
+  // due chiamate: quella che va in timeout e quella, successiva, che risponde.
+  // Se il primo timeout facesse fallire pollOperation, runJob avvierebbe una
+  // nuova operazione Veo mentre la prima è ancora viva — pagando due volte.
+  assert.equal(chiamate, 2);
+  assert.deepEqual(op.response, { ok: 1 });
+});
+
+test("pollOperation si arrende con il messaggio di timeout italiano se il timeout persiste oltre la scadenza complessiva", async () => {
+  let t = 0;
   const fetchImpl = async () => {
     const err = new Error("timed out");
     err.name = "TimeoutError";
@@ -237,15 +264,39 @@ test("pollOperation non resta bloccato per sempre se una singola fetch va in tim
         fetchImpl,
         requestTimeoutMs: 10,
         intervalMs: 10,
-        timeoutMs: 1000,
-        now: () => 0,
+        timeoutMs: 100,
+        sleep: async () => { t += 50; },
+        now: () => t,
       }),
     (err) => {
       assert.ok(err instanceof VeoError);
       assert.notEqual(err.name, "TimeoutError");
+      assert.match(err.message, /in tempo|timeout/i);
       return true;
     },
   );
+});
+
+test("pollOperation propaga subito un errore HTTP vero (403) anche durante il polling, senza ritentare", async () => {
+  let chiamate = 0;
+  const fetchImpl = async () => {
+    chiamate += 1;
+    return jsonResponse({ error: "no" }, { ok: false, status: 403 });
+  };
+  await assert.rejects(
+    () =>
+      pollOperation({
+        apiKey: "K",
+        name: "op",
+        fetchImpl,
+        sleep: async () => {},
+        intervalMs: 10,
+        timeoutMs: 1000,
+        now: () => 0,
+      }),
+    /pagamento/,
+  );
+  assert.equal(chiamate, 1);
 });
 
 test("downloadVideo usa un timeout più ampio, ma converte comunque l'abort in un VeoError", async () => {
@@ -257,5 +308,64 @@ test("downloadVideo usa un timeout più ampio, ma converte comunque l'abort in u
   await assert.rejects(
     () => downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl, requestTimeoutMs: 10 }),
     VeoError,
+  );
+});
+
+// Il segnale di timeout resta armato oltre la ricezione degli header: uno
+// stream che va in timeout mentre lo si legge (non mentre si aspetta la
+// risposta) deve diventare lo stesso VeoError italiano, non un
+// TimeoutError/AbortError grezzo di undici che finirebbe, non tradotto,
+// dentro clip.error e poi nell'interfaccia.
+test("downloadVideo converte in VeoError anche un timeout durante la lettura del corpo, non solo durante l'attesa degli header", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => "",
+    arrayBuffer: async () => {
+      const err = new Error("terminated");
+      err.name = "TimeoutError";
+      throw err;
+    },
+  });
+  await assert.rejects(
+    () => downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl, requestTimeoutMs: 10 }),
+    (err) => {
+      assert.ok(err instanceof VeoError, "deve restare un VeoError, non un TimeoutError grezzo");
+      assert.notEqual(err.name, "TimeoutError");
+      assert.match(err.message, /risposto|secondi/i);
+      return true;
+    },
+  );
+});
+
+test("pollOperation converte in VeoError anche un timeout durante la lettura del corpo della risposta di polling", async () => {
+  let t = 0;
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => "",
+    json: async () => {
+      const err = new Error("terminated");
+      err.name = "TimeoutError";
+      throw err;
+    },
+  });
+  await assert.rejects(
+    () =>
+      pollOperation({
+        apiKey: "K",
+        name: "op",
+        fetchImpl,
+        requestTimeoutMs: 10,
+        intervalMs: 10,
+        timeoutMs: 20,
+        sleep: async () => { t += 50; },
+        now: () => t,
+      }),
+    (err) => {
+      assert.ok(err instanceof VeoError);
+      assert.notEqual(err.name, "TimeoutError");
+      return true;
+    },
   );
 });
