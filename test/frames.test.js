@@ -25,10 +25,10 @@ test("un'immagine quadrata diventa 16:9 allargandosi ai lati", async () => {
   assert.ok(Math.abs(width / height - 16 / 9) < 0.01, `proporzione ${width}/${height}`);
 });
 
-test("un'immagine verticale diventa 16:9 allargandosi ai lati", async () => {
+test("un'immagine verticale diventa 16:9 e resta dentro il cap 1280x720", async () => {
   const out = await padTo16x9(await solid(300, 900));
   const { width, height } = await size(out);
-  assert.equal(height, 900);
+  assert.ok(width <= 1280 && height <= 720, `${width}x${height} supera il cap`);
   assert.ok(Math.abs(width / height - 16 / 9) < 0.01);
 });
 
@@ -40,9 +40,21 @@ test("un'immagine più larga di 16:9 cresce in altezza", async () => {
   assert.ok(Math.abs(width / height - 16 / 9) < 0.01);
 });
 
-test("un'immagine già 16:9 mantiene le sue dimensioni", async () => {
+test("un'immagine già 16:9 ma più grande del cap viene scalata a 1280x720", async () => {
   const out = await padTo16x9(await solid(1600, 900));
-  assert.deepEqual(await size(out), { width: 1600, height: 900 });
+  assert.deepEqual(await size(out), { width: 1280, height: 720 });
+});
+
+test("una pagina reale di Gemini (1376x768, 0.78% fuori da 16:9) non viene incorniciata, solo scalata al cap", async () => {
+  const out = await padTo16x9(await solid(1376, 768));
+  const { width, height } = await size(out);
+  assert.ok(width <= 1280 && height <= 720, `${width}x${height} supera il cap`);
+  assert.ok(Math.abs(width / height - 16 / 9) < 0.02, `proporzione ${width}/${height}`);
+});
+
+test("un fotogramma più piccolo del cap non viene mai ingrandito", async () => {
+  const out = await padTo16x9(await solid(160, 90));
+  assert.deepEqual(await size(out), { width: 160, height: 90 });
 });
 
 test("le bande aggiunte sono beige e il contenuto resta al centro", async () => {
