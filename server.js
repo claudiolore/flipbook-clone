@@ -5,7 +5,7 @@ import fssync from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { firstPageId, childPageId } from "./lib/ids.js";
+import { firstPageId, childPageId, isPageId } from "./lib/ids.js";
 import { MODES, resolveMode, styleForMode } from "./lib/modes.js";
 import { firstPagePrompt, photoPagePrompt, promptForChild, transitionPrompt } from "./lib/prompts.js";
 import { PhotoError, clearUploads, decodePhoto, normalizePhoto, savePhoto } from "./lib/photo.js";
@@ -22,7 +22,17 @@ const META_FILE = path.join(__dirname, "pages.json");
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
 const VEO_MODEL = process.env.VEO_MODEL || "veo-3.1-lite-generate-preview";
-const VEO_DURATION_SECONDS = Number(process.env.VEO_DURATION_SECONDS || 4);
+const VEO_ALLOWED_DURATIONS = [4, 6, 8];
+function resolveVeoDuration(rawValue) {
+  if (rawValue === undefined || rawValue === "") return 4;
+  const n = Number(rawValue);
+  if (VEO_ALLOWED_DURATIONS.includes(n)) return n;
+  console.warn(
+    `⚠️  VEO_DURATION_SECONDS="${rawValue}" non valida (deve essere 4, 6 o 8): uso 4 secondi.`,
+  );
+  return 4;
+}
+const VEO_DURATION_SECONDS = resolveVeoDuration(process.env.VEO_DURATION_SECONDS);
 const VEO_RESOLUTION = process.env.VEO_RESOLUTION || "720p";
 const PORT = process.env.PORT || 3000;
 
@@ -141,6 +151,15 @@ function serialize(fn) {
   return run;
 }
 
+// --- Serializza i video separatamente dalle pagine: Veo e Gemini hanno quote
+// diverse, e una clip che ci mette minuti non deve tenere in ostaggio /api/page ---
+let videoTail = Promise.resolve();
+function serializeVideo(fn) {
+  const run = videoTail.then(fn, fn);
+  videoTail = run.catch(() => {});
+  return run;
+}
+
 // --- Video del percorso: un job per catena, una clip alla volta ---
 const tours = new Map();
 // Clip con la stessa chiave (fromId/toId/model/durata) in corso di generazione:
@@ -157,8 +176,10 @@ async function generateClip(clip) {
     toId: clip.toId,
     model: VEO_MODEL,
     durationSeconds: VEO_DURATION_SECONDS,
+    resolution: VEO_RESOLUTION,
   });
   const file = clipPathFor(id);
+  const partFile = `${file}.part`;
   const url = `/clips/${id}.mp4`;
 
   // già generata in passato: nessuna chiamata, nessun costo
@@ -172,7 +193,7 @@ async function generateClip(clip) {
     return inFlight;
   }
 
-  const promise = serialize(async () => {
+  const promise = serializeVideo(async () => {
     const firstFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.fromId)));
     const lastFrame = await padTo16x9(await fs.readFile(imagePathFor(clip.toId)));
 
@@ -188,7 +209,15 @@ async function generateClip(clip) {
 
     const operation = await pollOperation({ apiKey: GEMINI_API_KEY, name: operationName });
     const video = await downloadVideo({ apiKey: GEMINI_API_KEY, uri: extractVideoUri(operation) });
-    await fs.writeFile(file, video);
+
+    // scrittura atomica: mai un .mp4 troncato scambiato per una clip valida
+    try {
+      await fs.writeFile(partFile, video);
+      await fs.rename(partFile, file);
+    } catch (err) {
+      await fs.rm(partFile, { force: true }).catch(() => {});
+      throw err;
+    }
     return url;
   }).finally(() => {
     // sia in caso di successo che di fallimento: una clip fallita deve poter essere ritentata
@@ -277,7 +306,7 @@ app.post("/api/page", async (req, res) => {
 
     // --- Child page ---
     if (typeof parentId === "string" && parentClick && typeof parentClick.x === "number" && typeof parentClick.y === "number") {
-      if (!/^[a-f0-9]{24}$/.test(parentId)) {
+      if (!isPageId(parentId)) {
         return res.status(400).json({ error: "parentId non valido" });
       }
       const { x, y } = parentClick;
@@ -362,6 +391,7 @@ app.post("/api/tour", async (req, res) => {
       pageIds: req.body.pageIds,
       model: VEO_MODEL,
       durationSeconds: VEO_DURATION_SECONDS,
+      resolution: VEO_RESOLUTION,
     });
 
     let job = tours.get(id);
@@ -388,7 +418,7 @@ app.post("/api/tour", async (req, res) => {
 
 app.get("/api/tour/:tourId", (req, res) => {
   const id = req.params.tourId;
-  if (!/^[a-f0-9]{24}$/.test(id)) {
+  if (!isPageId(id)) {
     return res.status(400).json({ error: "tourId non valido" });
   }
   const job = tours.get(id);
