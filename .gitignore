@@ -2,4 +2,6 @@
 node_modules/
 public/generated/
 public/uploads/
+public/clips/
+public/videos/
 pages.json
