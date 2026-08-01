@@ -67,11 +67,12 @@ non richiede una route dedicata.
 
 Stessa filosofia delle immagini: content-addressed, nessuna spesa ripetuta.
 
-- `clipId = sha1(fromId + toId + model + durationSeconds + PROMPT_VERSION)`,
-  primi 24 caratteri esadecimali → `public/clips/<clipId>.mp4`.
+- `clipId = hash(fromId + toId + model + durationSeconds + PROMPT_VERSION)`,
+  dove `hash()` è quella già in `lib/ids.js` (sha256 troncato a 24 caratteri
+  esadecimali) → `public/clips/<clipId>.mp4`.
   File esistente e non vuoto = clip saltata.
-- `tourId = sha1(pageIds.join(":") + model + durationSeconds + PROMPT_VERSION)`,
-  primi 24 caratteri. Un secondo POST dello stesso tour non crea un job nuovo:
+- `tourId = hash(pageIds.join(":") + model + durationSeconds + PROMPT_VERSION)`,
+  stessa funzione. Un secondo POST dello stesso tour non crea un job nuovo:
   se le clip sono già su disco, il job nasce già completo.
 - `PROMPT_VERSION` è una costante in `lib/prompts.js`: cambiarla invalida la
   cache quando si modifica il prompt di transizione.
