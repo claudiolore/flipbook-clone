@@ -1,7 +1,8 @@
-import { useEffect, useReducer, useState } from "react";
-import { ApiError, createPage } from "./api/client";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { ApiError, createPage, fetchVideoConfig } from "./api/client";
 import { PhotoInputError, fileToPhotoDraft } from "./lib/resizeImage";
-import { bookReducer, canStartTour, initialBookState } from "./state/bookReducer";
+import { bookReducer, canStartTour, chainUpTo, initialBookState } from "./state/bookReducer";
+import { useTour } from "./state/useTour";
 import { AppShell } from "./components/AppShell";
 import { Canvas } from "./components/Canvas";
 import { ChainRail } from "./components/ChainRail";
@@ -10,6 +11,8 @@ import { EmptyState } from "./components/EmptyState";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { PhotoChip } from "./components/PhotoChip";
 import { TopBar } from "./components/TopBar";
+import { TourOverlay } from "./components/TourOverlay";
+import type { VideoConfig } from "./types";
 
 const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
 const PHOTO_PLACEHOLDER = "cosa vuoi sapere di questa foto? (opzionale)";
@@ -17,6 +20,9 @@ const PHOTO_PLACEHOLDER = "cosa vuoi sapere di questa foto? (opzionale)";
 export function App() {
   const [state, dispatch] = useReducer(bookReducer, initialBookState);
   const [query, setQuery] = useState("");
+  const tour = useTour();
+  const [tourStarting, setTourStarting] = useState(false);
+  const videoConfig = useRef<VideoConfig | null>(null);
 
   const page = state.pages[state.currentIndex];
   const busy = state.loading !== null;
@@ -69,6 +75,34 @@ export function App() {
     }
   }
 
+  async function startTourFlow() {
+    const pageIds = chainUpTo(state);
+    if (pageIds.length < 2 || tourStarting) return;
+
+    // doppio click qui manderebbe due POST, cioè due addebiti
+    setTourStarting(true);
+    try {
+      videoConfig.current ??= await fetchVideoConfig();
+      const cfg = videoConfig.current;
+      const transizioni = pageIds.length - 1;
+      const rigaPrezzo =
+        cfg.costPerSecondUsd == null
+          ? `Prezzo sconosciuto: il modello "${cfg.model}" non è nel listino.`
+          : `${transizioni} transizioni × ${cfg.durationSeconds}s ≈ $${(
+              transizioni * cfg.durationSeconds * cfg.costPerSecondUsd
+            ).toFixed(2)}`;
+      if (!window.confirm(`${rigaPrezzo}\nLe clip già generate non si pagano di nuovo.\n\nGenero il video?`)) {
+        return;
+      }
+      await tour.start(pageIds);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "errore sconosciuto";
+      dispatch({ type: "generation-failed", message: `Video non avviato: ${detail}` });
+    } finally {
+      setTourStarting(false);
+    }
+  }
+
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
       if (state.loading) return;
@@ -84,60 +118,70 @@ export function App() {
   });
 
   return (
-    <AppShell
-      top={
-        <TopBar
-          current={state.currentIndex + 1}
-          total={state.pages.length}
-          tourEnabled={canStartTour(state)}
-          resetEnabled={state.pages.length > 0 && !busy}
-          onTour={() => undefined}
-          onReset={() => {
-            dispatch({ type: "reset" });
-            setQuery("");
-          }}
-        />
-      }
-      rail={
-        state.pages.length > 0 ? (
-          <ChainRail
-            pages={state.pages}
-            currentIndex={state.currentIndex}
-            disabled={busy}
-            onSelect={(index) => dispatch({ type: "navigate", index })}
+    <>
+      <AppShell
+        top={
+          <TopBar
+            current={state.currentIndex + 1}
+            total={state.pages.length}
+            tourEnabled={canStartTour(state) && !tourStarting}
+            resetEnabled={state.pages.length > 0 && !busy}
+            onTour={startTourFlow}
+            onReset={() => {
+              dispatch({ type: "reset" });
+              setQuery("");
+            }}
           />
-        ) : null
-      }
-      canvas={
-        <Canvas
-          page={page}
-          loading={state.loading}
-          empty={<EmptyState onSeedPicked={setQuery} />}
-          onDig={dig}
-          onPhotoDropped={acceptPhoto}
-        />
-      }
-      banner={<ErrorBanner message={state.error} onDismiss={() => dispatch({ type: "error-dismissed" })} />}
-      bar={
-        <CommandBar
-          value={query}
-          placeholder={state.photo ? PHOTO_PLACEHOLDER : DEFAULT_PLACEHOLDER}
-          disabled={busy}
-          canSubmit={canSubmit}
-          chip={
-            <PhotoChip
-              photo={state.photo}
-              asIs={state.photoAsIs}
-              onRemove={() => dispatch({ type: "photo-cleared" })}
-              onAsIsChange={(value) => dispatch({ type: "photo-as-is-toggled", value })}
+        }
+        rail={
+          state.pages.length > 0 ? (
+            <ChainRail
+              pages={state.pages}
+              currentIndex={state.currentIndex}
+              disabled={busy}
+              onSelect={(index) => dispatch({ type: "navigate", index })}
             />
-          }
-          onChange={setQuery}
-          onSubmit={generateFirst}
-          onPhotoPicked={acceptPhoto}
+          ) : null
+        }
+        canvas={
+          <Canvas
+            page={page}
+            loading={state.loading}
+            empty={<EmptyState onSeedPicked={setQuery} />}
+            onDig={dig}
+            onPhotoDropped={acceptPhoto}
+          />
+        }
+        banner={<ErrorBanner message={state.error} onDismiss={() => dispatch({ type: "error-dismissed" })} />}
+        bar={
+          <CommandBar
+            value={query}
+            placeholder={state.photo ? PHOTO_PLACEHOLDER : DEFAULT_PLACEHOLDER}
+            disabled={busy}
+            canSubmit={canSubmit}
+            chip={
+              <PhotoChip
+                photo={state.photo}
+                asIs={state.photoAsIs}
+                onRemove={() => dispatch({ type: "photo-cleared" })}
+                onAsIsChange={(value) => dispatch({ type: "photo-as-is-toggled", value })}
+              />
+            }
+            onChange={setQuery}
+            onSubmit={generateFirst}
+            onPhotoPicked={acceptPhoto}
+          />
+        }
+      />
+      {tour.open ? (
+        <TourOverlay
+          state={tour.state}
+          onClose={tour.close}
+          onClipEnded={tour.clipEnded}
+          onSpeedChange={tour.setSpeed}
         />
-      }
-    />
+      ) : null}
+    </>
   );
 }
 
