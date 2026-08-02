@@ -119,9 +119,15 @@ lib/tour.js              → id delle clip, validazione della catena, job
 test/                    → test di lib/ (node --test)
 index.html               → entry point Vite
 src/                     → client React + TypeScript
+  main.tsx               → entry point React, monta <App />
+  App.tsx                → componente radice, tiene lo stato del libro
+  types.ts               → tipi condivisi (pagine, tour, richieste API)
   api/client.ts          → chiamate tipizzate agli endpoint
+  lib/resizeImage.ts     → resize della foto lato browser (max 1600 px)
   state/                 → bookReducer, tourReducer, useTour
   components/            → guscio Workbench, rail, canvas, barra, player
+  *.test.ts(x)           → test del client (Vitest), accanto a state/ e components/
   styles/tokens.css      → sistema di token (colore, tipografia, spazio, motion)
+  styles/global.css      → stili di base e le primitive di motion condivise
 dist/                    → bundle prodotto da `npm run build`
 ```
