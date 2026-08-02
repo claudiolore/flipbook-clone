@@ -14,6 +14,7 @@ export function TourOverlay({ state, onClose, onClipEnded, onSpeedChange }: Prop
   const videoRef = useRef<HTMLVideoElement>(null);
   const preloadRef = useRef<HTMLVideoElement>(null);
   const view = playbackView(state);
+  const src = view.kind === "playing" ? view.clip.url ?? null : null;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -23,10 +24,14 @@ export function TourOverlay({ state, onClose, onClipEnded, onSpeedChange }: Prop
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // la velocità va riapplicata a ogni sorgente: il browser la azzera al load
+  // la velocità va riapplicata a ogni sorgente: il load del media element
+  // azzera playbackRate a defaultPlaybackRate, quindi fissiamo anche quello
   useEffect(() => {
-    if (videoRef.current) videoRef.current.playbackRate = state.speed;
-  }, [state.speed, state.index]);
+    const el = videoRef.current;
+    if (!el) return;
+    el.defaultPlaybackRate = state.speed;
+    el.playbackRate = state.speed;
+  }, [state.speed, src]);
 
   const ready = view.kind === "playing";
   const pronte = state.clips.filter((clip) => clip.status === "ready").length;
@@ -60,9 +65,11 @@ export function TourOverlay({ state, onClose, onClipEnded, onSpeedChange }: Prop
       </div>
 
       <div className={styles.bar}>
-        <span className={styles.progress}>
-          clip {Math.min(state.index + 1, state.clips.length)} di {state.clips.length} · {pronte} pronte
-        </span>
+        {state.clips.length > 0 ? (
+          <span className={styles.progress}>
+            clip {Math.min(state.index + 1, state.clips.length)} di {state.clips.length} · {pronte} pronte
+          </span>
+        ) : null}
 
         <label className={styles.speed}>
           velocità <span className={styles.speedValue}>{state.speed}×</span>

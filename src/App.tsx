@@ -85,10 +85,11 @@ export function App() {
       videoConfig.current ??= await fetchVideoConfig();
       const cfg = videoConfig.current;
       const transizioni = pageIds.length - 1;
+      const paroleTransizioni = transizioni === 1 ? "transizione" : "transizioni";
       const rigaPrezzo =
         cfg.costPerSecondUsd == null
           ? `Prezzo sconosciuto: il modello "${cfg.model}" non è nel listino.`
-          : `${transizioni} transizioni × ${cfg.durationSeconds}s ≈ $${(
+          : `${transizioni} ${paroleTransizioni} × ${cfg.durationSeconds}s ≈ $${(
               transizioni * cfg.durationSeconds * cfg.costPerSecondUsd
             ).toFixed(2)}`;
       if (!window.confirm(`${rigaPrezzo}\nLe clip già generate non si pagano di nuovo.\n\nGenero il video?`)) {
