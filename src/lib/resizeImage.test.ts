@@ -28,12 +28,14 @@ afterEach(() => {
 
 describe("fileToPhotoDraft", () => {
   it("riduce il lato lungo a MAX_EDGE mantenendo le proporzioni", async () => {
-    stubCanvas();
+    const { drawImage } = stubCanvas();
     stubBitmap(3200, 1600);
     const file = new File(["x"], "foto.jpg", { type: "image/jpeg" });
 
     const draft = await fileToPhotoDraft(file);
 
+    // 3200x1600 -> lato lungo a 1600, proporzioni intatte
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1600, 800);
     expect(draft.mimeType).toBe("image/jpeg");
     expect(draft.name).toBe("foto.jpg");
     expect(draft.dataBase64).toBe("QUJD");
@@ -42,9 +44,11 @@ describe("fileToPhotoDraft", () => {
   });
 
   it("non ingrandisce un'immagine più piccola del limite", async () => {
-    stubCanvas();
+    const { drawImage } = stubCanvas();
     stubBitmap(400, 300);
     const draft = await fileToPhotoDraft(new File(["x"], "p.png", { type: "image/png" }));
+    // sotto MAX_EDGE le dimensioni originali restano invariate, nessun ingrandimento
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 400, 300);
     expect(draft.previewUrl.startsWith("data:image/jpeg")).toBe(true);
   });
 
