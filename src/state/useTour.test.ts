@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { ApiError } from "../api/client";
+import { initialTourState } from "./tourReducer";
 import { useTour } from "./useTour";
 
 vi.mock("../api/client", async () => {
@@ -42,7 +43,7 @@ describe("useTour", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    await waitFor(() => expect(result.current.state.clips[0].status).toBe("ready"));
+    expect(result.current.state.clips[0].status).toBe("ready");
   });
 
   it("il polling si ferma quando il job è finito", async () => {
@@ -57,6 +58,7 @@ describe("useTour", () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
     const callsAfterDone = fetchTour.mock.calls.length;
+    expect(callsAfterDone).toBeGreaterThan(0);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30000);
     });
@@ -74,7 +76,7 @@ describe("useTour", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    await waitFor(() => expect(result.current.state.gone).toBe(true));
+    expect(result.current.state.gone).toBe(true);
 
     const calls = fetchTour.mock.calls.length;
     await act(async () => {
@@ -99,7 +101,7 @@ describe("useTour", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
-    await waitFor(() => expect(result.current.state.status).toBe("done"));
+    expect(result.current.state.status).toBe("done");
   });
 
   it("close azzera lo stato e interrompe il polling", async () => {
@@ -112,6 +114,42 @@ describe("useTour", () => {
     });
     act(() => result.current.close());
     expect(result.current.open).toBe(false);
+
+    const calls = fetchTour.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(fetchTour.mock.calls.length).toBe(calls);
+  });
+
+  it("chiudere mentre una risposta è in volo non la lascia atterrare sullo stato azzerato", async () => {
+    startTour.mockResolvedValue(job("running", "pending"));
+    let resolveFetch!: (value: Awaited<ReturnType<typeof fetchTour>>) => void;
+    fetchTour.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useTour());
+    await act(async () => {
+      await result.current.start(["a".repeat(24), "b".repeat(24)]);
+    });
+    await act(async () => {
+      // fa scattare il poll: fetchTour è stata chiamata e resta in sospeso
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+
+    act(() => result.current.close());
+    expect(result.current.state).toEqual(initialTourState);
+
+    await act(async () => {
+      // la risposta arriva solo ora, a chiusura già avvenuta
+      resolveFetch(job("done", "ready"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.state).toEqual(initialTourState);
 
     const calls = fetchTour.mock.calls.length;
     await act(async () => {

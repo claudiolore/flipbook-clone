@@ -41,6 +41,8 @@ describe("tourReducer", () => {
     let state = tourReducer(initialTourState, { type: "started", job: job([clip(0, "pending")]) });
     state = tourReducer(state, { type: "gone" });
     expect(state.gone).toBe(true);
+    state = tourReducer(state, { type: "polled", job: job([clip(0, "pending")]) });
+    expect(state.gone).toBe(true);
   });
 
   it("closed torna allo stato iniziale", () => {
@@ -82,6 +84,23 @@ describe("playbackView", () => {
       kind: "waiting",
       message: "Genero la clip 2 di 2…",
     });
+  });
+
+  it("la clip successiva non ancora pronta non viene annunciata", () => {
+    const view = playbackView(base);
+    expect(view).toEqual({
+      kind: "playing",
+      clip: expect.objectContaining({ url: "/api/asset/a" }),
+      next: null,
+    });
+  });
+
+  it("un tour sparito senza nessuna clip aspetta con il messaggio giusto", () => {
+    let state = tourReducer(initialTourState, { type: "started", job: job([]) });
+    state = tourReducer(state, { type: "gone" });
+    const view = playbackView(state);
+    expect(view.kind).toBe("waiting");
+    expect(view.kind === "waiting" && view.message).toMatch(/non è più disponibile/);
   });
 
   it("un tour sparito non viene coperto dal messaggio d'attesa", () => {
