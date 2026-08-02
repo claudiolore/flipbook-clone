@@ -11,9 +11,10 @@ dell'immagine e l'AI genera la pagina successiva, "scavando" dentro quel punto
 - Quando clicchi, il server disegna un piccolo cerchio rosso nel punto esatto
   del click sull'immagine precedente e la manda a Gemini come riferimento,
   chiedendogli di "scavare" in quel punto mantenendo lo stesso stile.
-- Le immagini generate vengono salvate su disco (`public/generated/`) e
-  riusate se richiedi di nuovo lo stesso argomento o lo stesso punto — così
-  non paghi due volte la stessa generazione.
+- Le immagini generate restano in memoria del server (id content-addressed) e
+  vengono riusate se richiedi di nuovo lo stesso argomento o lo stesso punto —
+  così non paghi due volte la stessa generazione, finché il server resta
+  acceso.
 
 ## Da cosa può partire una pagina
 
@@ -29,10 +30,7 @@ oppure incollandola con Ctrl+V (incollare del testo continua a funzionare
 normalmente).
 
 Le foto vengono ridimensionate nel browser (lato lungo max 1600 px) prima
-dell'invio, e depositate in `public/uploads/`. La cartella viene **svuotata a
-ogni avvio del server**: le pagine già generate non ne risentono, perché la
-pagina in modalità "così com'è" viene copiata in `public/generated/` e le
-pagine figlie leggono da lì.
+dell'invio e restano in memoria del server: non tocca il disco nessun file.
 
 ## Video del percorso
 
@@ -45,8 +43,9 @@ ultimo. Il risultato è uno zoom animato dentro il punto che avevi cliccato.
   (slider 1×–4×). Sempre mute.
 - Le pagine con proporzioni diverse da 16:9 vengono incorniciate su fondo
   beige, mai tagliate.
-- Le clip finiscono in `public/clips/` e vengono riusate: rifare lo stesso
-  video non costa nulla.
+- Le clip restano in memoria e vengono riusate finché il server è acceso:
+  rifare lo stesso video nella stessa sessione non costa nulla. **Un riavvio
+  del server le perde**, e rigenerarle costa di nuovo.
 - **Veo non ha piano gratuito.** Serve una chiave con la fatturazione attiva.
   Col modello di default (`veo-3.1-lite-generate-preview`, 720p, 4 s) una
   transizione costa circa $0.20, e prima di generare ti viene chiesta conferma
@@ -56,6 +55,7 @@ ultimo. Il risultato è uno zoom animato dentro il punto che avevi cliccato.
 
 - Node.js 18 o superiore
 - Una chiave API Gemini gratuita: https://aistudio.google.com/apikey
+- Circa 512 MB di RAM liberi per la cache degli asset (regolabile con `MEMORY_CAP_MB`)
 
 ## Installazione
 
@@ -67,6 +67,23 @@ npm start
 ```
 
 Poi apri http://localhost:3000
+
+## Sviluppo
+
+```bash
+npm run dev        # Vite su :5173 con proxy verso l'API su :3000
+npm run build      # bundle in dist/
+npm start          # Express serve dist/ + API su :3000
+npm test           # test di lib/ (node --test) + test del client (Vitest)
+npm run typecheck  # tsc --noEmit
+```
+
+## Niente su disco
+
+Immagini, foto e clip vivono in un deposito in memoria con tetto LRU
+(`MEMORY_CAP_MB`, default 512). Non esistono `public/generated/`,
+`public/clips/` né `pages.json`: chi clona il repository non ha niente da
+pulire, e un riavvio del server riparte da zero.
 
 ## Note
 
@@ -90,20 +107,21 @@ Poi apri http://localhost:3000
 ## Struttura del progetto
 
 ```
-server.js                → server Express + orchestrazione e caching
-lib/ids.js               → id content-addressed di pagine e foto
+server.js                → server Express + orchestrazione, tutto in memoria
+lib/store.js             → deposito in RAM degli asset, con eviction LRU
+lib/ids.js               → id content-addressed di pagine, foto e clip
 lib/modes.js             → le quattro modalità di partenza
 lib/prompts.js           → stili e prompt (illustrato e fotografico)
-lib/photo.js             → validazione, normalizzazione e salvataggio delle foto
+lib/photo.js             → validazione e normalizzazione delle foto
 lib/veo.js               → client dell'API Veo (avvio, polling, download)
 lib/frames.js            → padding dei fotogrammi a 16:9
 lib/tour.js              → id delle clip, validazione della catena, job
-test/                    → test unitari (node --test)
-public/index.html        → pagina
-public/style.css         → stile carta/beige
-public/app.js            → logica client (upload, click, cronologia, miniature)
-public/generated/        → immagini generate (cache su disco)
-public/uploads/          → foto caricate, svuotata a ogni avvio
-public/clips/            → clip video generate (cache su disco)
-pages.json               → metadati delle pagine generate
+test/                    → test di lib/ (node --test)
+index.html               → entry point Vite
+src/                     → client React + TypeScript
+  api/client.ts          → chiamate tipizzate agli endpoint
+  state/                 → bookReducer, tourReducer, useTour
+  components/            → guscio Workbench, rail, canvas, barra, player
+  styles/tokens.css      → sistema di token (colore, tipografia, spazio, motion)
+dist/                    → bundle prodotto da `npm run build`
 ```
