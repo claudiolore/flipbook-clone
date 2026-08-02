@@ -60,7 +60,7 @@
   color: var(--color-ink-soft);
   border-left: 2px solid transparent;
   padding-left: var(--space-2xs);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  /* solo transform/opacity si animano: lo scambio di colore è istantaneo */
 }
 
 .link[data-active="on"] .number {
