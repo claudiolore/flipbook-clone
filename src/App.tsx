@@ -1,11 +1,14 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { ApiError, createPage } from "./api/client";
 import { PhotoInputError, fileToPhotoDraft } from "./lib/resizeImage";
 import { bookReducer, canStartTour, initialBookState } from "./state/bookReducer";
 import { AppShell } from "./components/AppShell";
 import { Canvas } from "./components/Canvas";
+import { ChainRail } from "./components/ChainRail";
 import { CommandBar } from "./components/CommandBar";
+import { EmptyState } from "./components/EmptyState";
 import { ErrorBanner } from "./components/ErrorBanner";
+import { PhotoChip } from "./components/PhotoChip";
 import { TopBar } from "./components/TopBar";
 
 const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
@@ -66,6 +69,20 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      if (state.loading) return;
+      const item = [...(event.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"));
+      if (!item) return;
+      // incollare del testo continua a finire nel campo di ricerca come al solito
+      event.preventDefault();
+      const file = item.getAsFile();
+      if (file) void acceptPhoto(file);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  });
+
   return (
     <AppShell
       top={
@@ -81,12 +98,21 @@ export function App() {
           }}
         />
       }
-      rail={null}
+      rail={
+        state.pages.length > 0 ? (
+          <ChainRail
+            pages={state.pages}
+            currentIndex={state.currentIndex}
+            disabled={busy}
+            onSelect={(index) => dispatch({ type: "navigate", index })}
+          />
+        ) : null
+      }
       canvas={
         <Canvas
           page={page}
           loading={state.loading}
-          empty={<p>Scrivi un tema qui sotto e premi Genera.</p>}
+          empty={<EmptyState onSeedPicked={setQuery} />}
           onDig={dig}
           onPhotoDropped={acceptPhoto}
         />
@@ -98,7 +124,14 @@ export function App() {
           placeholder={state.photo ? PHOTO_PLACEHOLDER : DEFAULT_PLACEHOLDER}
           disabled={busy}
           canSubmit={canSubmit}
-          chip={null}
+          chip={
+            <PhotoChip
+              photo={state.photo}
+              asIs={state.photoAsIs}
+              onRemove={() => dispatch({ type: "photo-cleared" })}
+              onAsIsChange={(value) => dispatch({ type: "photo-as-is-toggled", value })}
+            />
+          }
           onChange={setQuery}
           onSubmit={generateFirst}
           onPhotoPicked={acceptPhoto}
