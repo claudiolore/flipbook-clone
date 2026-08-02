@@ -27,18 +27,9 @@
   height: 100%;
   object-fit: contain;
   cursor: crosshair;
-  animation: page-in var(--dur-base) var(--ease-out);
-}
-
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: scale(1.008);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  /* "page-in" è definito in global.css: global(...) evita che questo Module
+     lo rinomini come se fosse un @keyframes locale */
+  animation: global(page-in) var(--dur-base) var(--ease-out);
 }
 
 .ripple {
@@ -49,17 +40,16 @@
   border: var(--rule-hairline) solid var(--color-accent);
   border-radius: 50%;
   pointer-events: none;
-  animation: ripple 650ms var(--ease-out) forwards;
+  /* "ripple" è definito in global.css: global(...) evita che questo Module
+     lo rinomini come se fosse un @keyframes locale */
+  animation: global(ripple) 650ms var(--ease-out) forwards;
 }
 
-@keyframes ripple {
-  from {
-    opacity: 0.9;
-    transform: scale(0.4);
-  }
-  to {
-    opacity: 0;
-    transform: scale(6);
+@media (prefers-reduced-motion: reduce) {
+  .ripple {
+    /* niente scala: un anello che si espande in fretta è proprio il
+       trigger vestibolare che prefers-reduced-motion vuole evitare */
+    animation: global(ripple-quiet) 150ms var(--ease-out) forwards;
   }
 }
 
@@ -93,17 +83,11 @@
   inset: 0;
   background: var(--color-accent);
   transform-origin: left;
-  animation: sweep 1.4s var(--ease-in-out) infinite;
-}
-
-@keyframes sweep {
-  0% {
-    transform: scaleX(0);
-  }
-  50% {
-    transform: scaleX(1);
-  }
-  100% {
-    transform: scaleX(0);
-  }
+  /* "sweep" è definito in global.css: global(...) evita che questo Module
+     lo rinomini come se fosse un @keyframes locale.
+     Sotto prefers-reduced-motion la regola globale forza durata a 150ms e
+     una sola iterazione senza fill-mode: l'animazione si ferma a scaleX(1),
+     cioè una riga piena e statica. Voluto: è un indicatore fermo, non un
+     comportamento accidentale. */
+  animation: global(sweep) 1.4s var(--ease-in-out) infinite;
 }

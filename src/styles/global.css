@@ -46,6 +46,54 @@ input {
   outline-offset: 2px;
 }
 
+/* I tre primitivi di movimento vivono qui, non nei CSS Module dei singoli
+   componenti: i Module scopano localmente i nomi dei @keyframes, quindi un
+   nome definito in un Module non è raggiungibile da un altro componente. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: scale(1.008);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(6);
+  }
+}
+
+/* Variante silenziosa di "ripple" per prefers-reduced-motion: stessa
+   dissolvenza, senza la scala che la renderebbe un movimento ampio e rapido. */
+@keyframes ripple-quiet {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  0% {
+    transform: scaleX(0);
+  }
+  50% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

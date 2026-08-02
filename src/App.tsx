@@ -46,6 +46,10 @@ export function App() {
           : {}),
       });
       dispatch({ type: "first-page-loaded", page: created });
+      // svuota il campo solo in caso di successo: altrimenti un Invio
+      // rimasto lì per sbaglio rigenererebbe la stessa pagina, cancellando
+      // la catena scavata finora e spendendo un'altra chiamata a pagamento
+      setQuery("");
     } catch (error) {
       dispatch({ type: "generation-failed", message: failureMessage(error, "Prova a rigenerare o cambia argomento.") });
     }
@@ -106,8 +110,11 @@ export function App() {
 
 function failureMessage(error: unknown, hint: string): string {
   if (error instanceof ApiError && error.status === 410) {
-    return `${error.message} Ricomincia da un nuovo tema.`;
+    // il messaggio del server è già completo e dice già cosa fare: non ripeterlo
+    return error.message;
   }
-  const detail = error instanceof Error ? error.message : "errore sconosciuto";
+  const rawDetail = error instanceof Error ? error.message : "errore sconosciuto";
+  // niente punto finale doppio quando il messaggio d'errore ne ha già uno
+  const detail = rawDetail.endsWith(".") ? rawDetail.slice(0, -1) : rawDetail;
   return `Generazione fallita: ${detail}. ${hint}`;
 }
