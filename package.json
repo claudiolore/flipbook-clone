@@ -5,13 +5,33 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"node --watch server.js\" \"vite\"",
+    "build": "vite build",
     "start": "node server.js",
-    "dev": "node --watch server.js",
-    "test": "node --test \"test/*.test.js\""
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.js\" && vitest run"
   },
   "dependencies": {
-    "express": "^4.19.2",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
     "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "sharp": "^0.33.5"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "concurrently": "^10.0.4",
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10"
   }
 }
