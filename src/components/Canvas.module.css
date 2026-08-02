@@ -1,0 +1,109 @@
+.area {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  height: 100%;
+  min-height: 0;
+}
+
+.area[data-drop="on"] {
+  background: var(--color-accent-soft);
+}
+
+.frame {
+  position: relative;
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  border: var(--rule-hairline) solid var(--color-rule);
+  background: var(--color-paper-2);
+  overflow: hidden;
+}
+
+.page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: crosshair;
+  animation: page-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: scale(1.008);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: var(--rule-hairline) solid var(--color-accent);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: ripple 650ms var(--ease-out) forwards;
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(6);
+  }
+}
+
+.developing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-sm);
+  background: color-mix(in oklab, var(--color-paper) 82%, transparent);
+}
+
+.developingText {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.developingRule {
+  width: min(220px, 60vw);
+  height: 2px;
+  background: var(--color-rule);
+  overflow: hidden;
+  position: relative;
+}
+
+.developingRule::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: sweep 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes sweep {
+  0% {
+    transform: scaleX(0);
+  }
+  50% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}

@@ -1,3 +1,113 @@
+import { useReducer, useState } from "react";
+import { ApiError, createPage } from "./api/client";
+import { PhotoInputError, fileToPhotoDraft } from "./lib/resizeImage";
+import { bookReducer, canStartTour, initialBookState } from "./state/bookReducer";
+import { AppShell } from "./components/AppShell";
+import { Canvas } from "./components/Canvas";
+import { CommandBar } from "./components/CommandBar";
+import { ErrorBanner } from "./components/ErrorBanner";
+import { TopBar } from "./components/TopBar";
+
+const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
+const PHOTO_PLACEHOLDER = "cosa vuoi sapere di questa foto? (opzionale)";
+
 export function App() {
-  return <h1>Infinite Book</h1>;
+  const [state, dispatch] = useReducer(bookReducer, initialBookState);
+  const [query, setQuery] = useState("");
+
+  const page = state.pages[state.currentIndex];
+  const busy = state.loading !== null;
+  const canSubmit = !busy && (query.trim().length > 0 || state.photo !== null);
+
+  async function acceptPhoto(file: File) {
+    try {
+      const photo = await fileToPhotoDraft(file);
+      dispatch({ type: "photo-selected", photo });
+    } catch (error) {
+      const message =
+        error instanceof PhotoInputError
+          ? error.message
+          : "Non riesco a leggere questa immagine. Provane un'altra.";
+      dispatch({ type: "generation-failed", message });
+    }
+  }
+
+  async function generateFirst() {
+    const trimmed = query.trim();
+    dispatch({ type: "generation-started", message: "Sto disegnando la prima pagina…" });
+    try {
+      const created = await createPage({
+        ...(trimmed ? { query: trimmed } : {}),
+        ...(state.photo
+          ? {
+              photo: { dataBase64: state.photo.dataBase64, mimeType: state.photo.mimeType },
+              photoAsIs: state.photoAsIs,
+            }
+          : {}),
+      });
+      dispatch({ type: "first-page-loaded", page: created });
+    } catch (error) {
+      dispatch({ type: "generation-failed", message: failureMessage(error, "Prova a rigenerare o cambia argomento.") });
+    }
+  }
+
+  async function dig(point: { x: number; y: number }) {
+    if (!page) return;
+    dispatch({ type: "generation-started", message: "Sto scavando più a fondo…" });
+    try {
+      const created = await createPage({ parentId: page.id, parentClick: point });
+      dispatch({ type: "child-page-loaded", page: created });
+    } catch (error) {
+      dispatch({ type: "generation-failed", message: failureMessage(error, "Prova a cliccare altrove.") });
+    }
+  }
+
+  return (
+    <AppShell
+      top={
+        <TopBar
+          current={state.currentIndex + 1}
+          total={state.pages.length}
+          tourEnabled={canStartTour(state)}
+          resetEnabled={state.pages.length > 0 && !busy}
+          onTour={() => undefined}
+          onReset={() => {
+            dispatch({ type: "reset" });
+            setQuery("");
+          }}
+        />
+      }
+      rail={null}
+      canvas={
+        <Canvas
+          page={page}
+          loading={state.loading}
+          empty={<p>Scrivi un tema qui sotto e premi Genera.</p>}
+          onDig={dig}
+          onPhotoDropped={acceptPhoto}
+        />
+      }
+      banner={<ErrorBanner message={state.error} onDismiss={() => dispatch({ type: "error-dismissed" })} />}
+      bar={
+        <CommandBar
+          value={query}
+          placeholder={state.photo ? PHOTO_PLACEHOLDER : DEFAULT_PLACEHOLDER}
+          disabled={busy}
+          canSubmit={canSubmit}
+          chip={null}
+          onChange={setQuery}
+          onSubmit={generateFirst}
+          onPhotoPicked={acceptPhoto}
+        />
+      }
+    />
+  );
+}
+
+function failureMessage(error: unknown, hint: string): string {
+  if (error instanceof ApiError && error.status === 410) {
+    return `${error.message} Ricomincia da un nuovo tema.`;
+  }
+  const detail = error instanceof Error ? error.message : "errore sconosciuto";
+  return `Generazione fallita: ${detail}. ${hint}`;
 }

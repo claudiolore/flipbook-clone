@@ -1,0 +1,67 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top  top"
+    "rail canvas"
+    "bar  bar";
+  height: 100%;
+}
+
+.shell[data-rail="off"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "top"
+    "canvas"
+    "bar";
+}
+
+.top {
+  grid-area: top;
+  border-bottom: var(--rule-hairline) solid var(--color-rule);
+}
+
+.rail {
+  grid-area: rail;
+  border-right: var(--rule-hairline) solid var(--color-rule);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.canvas {
+  grid-area: canvas;
+  min-height: 0;
+  min-width: 0;
+}
+
+.bar {
+  grid-area: bar;
+  border-top: var(--rule-hairline) solid var(--color-rule);
+  background: var(--color-paper-3);
+}
+
+@media (max-width: 768px) {
+  .shell,
+  .shell[data-rail="off"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "rail"
+      "canvas"
+      "bar";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .rail {
+    border-right: none;
+    border-bottom: var(--rule-hairline) solid var(--color-rule);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .bar {
+    position: sticky;
+    bottom: 0;
+  }
+}
