@@ -63,7 +63,8 @@ describe("bookReducer", () => {
   });
 
   it("generation-failed conserva lo stato e mostra l'errore", () => {
-    const before = withPages(["a", "b"]);
+    const draft = { dataBase64: "AAA", mimeType: "image/jpeg", name: "f.jpg", previewUrl: "data:" };
+    const before = { ...withPages(["a", "b"]), photo: draft, photoAsIs: true };
     const state = bookReducer(
       { ...before, loading: "Sto scavando…" },
       { type: "generation-failed", message: "Gemini ha detto no." },
@@ -72,6 +73,17 @@ describe("bookReducer", () => {
     expect(state.currentIndex).toBe(before.currentIndex);
     expect(state.loading).toBeNull();
     expect(state.error).toBe("Gemini ha detto no.");
+    // la foto sopravvive: si ritenta senza ricaricarla
+    expect(state.photo).toBe(draft);
+    expect(state.photoAsIs).toBe(true);
+  });
+
+  it("error-dismissed spegne l'errore e non tocca il resto", () => {
+    const before = { ...withPages(["a", "b"]), error: "Gemini ha detto no." };
+    const state = bookReducer(before, { type: "error-dismissed" });
+    expect(state.error).toBeNull();
+    expect(state.pages).toEqual(before.pages);
+    expect(state.currentIndex).toBe(before.currentIndex);
   });
 
   it("navigate accetta solo indici dentro i limiti", () => {
