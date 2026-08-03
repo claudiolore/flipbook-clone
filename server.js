@@ -10,7 +10,14 @@ import { firstPagePrompt, photoPagePrompt, promptForChild, transitionPrompt } fr
 import { PhotoError, decodePhoto, normalizePhoto } from "./lib/photo.js";
 import { padTo16x9 } from "./lib/frames.js";
 import { armJob, clipId, createJob, publicJob, runJob, tourId, validateChain, TourError } from "./lib/tour.js";
-import { costPerSecond, downloadVideo, extractVideoUri, pollOperation, startVideo } from "./lib/veo.js";
+import {
+  LAST_FRAME_DURATION_SECONDS,
+  costPerSecond,
+  downloadVideo,
+  extractVideoUri,
+  pollOperation,
+  startVideo,
+} from "./lib/veo.js";
 import { MemoryStore } from "./lib/store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,15 +26,18 @@ const DIST_DIR = path.join(__dirname, "dist");
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
 const VEO_MODEL = process.env.VEO_MODEL || "veo-3.1-lite-generate-preview";
-const VEO_ALLOWED_DURATIONS = [4, 6, 8];
+// Veo accetta 4, 6 o 8 secondi, ma non quando la richiesta porta anche il
+// fotogramma finale: lì l'unica durata valida è 8. Ogni clip del flipbook è
+// una transizione fra due fotogrammi, quindi 8 è l'unica scelta possibile.
 function resolveVeoDuration(rawValue) {
-  if (rawValue === undefined || rawValue === "") return 4;
+  if (rawValue === undefined || rawValue === "") return LAST_FRAME_DURATION_SECONDS;
   const n = Number(rawValue);
-  if (VEO_ALLOWED_DURATIONS.includes(n)) return n;
+  if (n === LAST_FRAME_DURATION_SECONDS) return n;
   console.warn(
-    `⚠️  VEO_DURATION_SECONDS="${rawValue}" non valida (deve essere 4, 6 o 8): uso 4 secondi.`,
+    `⚠️  VEO_DURATION_SECONDS="${rawValue}" non valida: con primo e ultimo fotogramma ` +
+      `Veo accetta solo ${LAST_FRAME_DURATION_SECONDS} secondi, uso quella.`,
   );
-  return 4;
+  return LAST_FRAME_DURATION_SECONDS;
 }
 const VEO_DURATION_SECONDS = resolveVeoDuration(process.env.VEO_DURATION_SECONDS);
 const VEO_RESOLUTION = process.env.VEO_RESOLUTION || "720p";

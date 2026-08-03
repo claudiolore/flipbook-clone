@@ -74,7 +74,7 @@ test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'oper
     prompt: "muoviti",
     firstFrame: Buffer.from("primo"),
     lastFrame: Buffer.from("ultimo"),
-    durationSeconds: 4,
+    durationSeconds: 8,
     resolution: "720p",
     fetchImpl,
   });
@@ -84,17 +84,53 @@ test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'oper
   assert.equal(seen.init.headers["x-goog-api-key"], "K");
   const instance = seen.body.instances[0];
   assert.equal(instance.prompt, "muoviti");
-  assert.equal(instance.image.inlineData.mimeType, "image/png");
-  assert.equal(instance.image.inlineData.data, Buffer.from("primo").toString("base64"));
-  assert.equal(instance.lastFrame.inlineData.data, Buffer.from("ultimo").toString("base64"));
-  assert.deepEqual(seen.body.parameters, { aspectRatio: "16:9", resolution: "720p", durationSeconds: 4 });
+  // :predictLongRunning vuole i byte in `bytesBase64Encoded`, non nella forma
+  // `inlineData` di generateContent: quella risposta 400 con
+  // "`inlineData` isn't supported by this model".
+  assert.equal(instance.image.mimeType, "image/png");
+  assert.equal(instance.image.bytesBase64Encoded, Buffer.from("primo").toString("base64"));
+  assert.equal(instance.lastFrame.mimeType, "image/png");
+  assert.equal(instance.lastFrame.bytesBase64Encoded, Buffer.from("ultimo").toString("base64"));
+  assert.equal("inlineData" in instance.image, false);
+  assert.equal("inlineData" in instance.lastFrame, false);
+  assert.deepEqual(seen.body.parameters, { aspectRatio: "16:9", resolution: "720p", durationSeconds: 8 });
+});
+
+test("startVideo rifiuta subito una durata diversa da 8 secondi, senza chiamare Veo", async () => {
+  for (const durationSeconds of [4, 6]) {
+    let called = false;
+    const fetchImpl = async () => {
+      called = true;
+      return jsonResponse({ name: "models/veo/operations/123" });
+    };
+
+    await assert.rejects(
+      () =>
+        startVideo({
+          apiKey: "K",
+          model: LITE,
+          prompt: "muoviti",
+          firstFrame: Buffer.from("primo"),
+          lastFrame: Buffer.from("ultimo"),
+          durationSeconds,
+          resolution: "720p",
+          fetchImpl,
+        }),
+      (err) => {
+        assert.ok(err instanceof VeoError);
+        assert.match(err.message, /8 secondi/);
+        return true;
+      },
+    );
+    assert.equal(called, false, "non deve nemmeno provare a chiamare Veo");
+  }
 });
 
 test("startVideo spiega che Veo vuole un account a pagamento su 403 e 429", async () => {
   for (const status of [403, 429]) {
     const fetchImpl = async () => jsonResponse({ error: "no" }, { ok: false, status });
     await assert.rejects(
-      () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 4, resolution: "720p", fetchImpl }),
+      () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 8, resolution: "720p", fetchImpl }),
       /pagamento/,
     );
   }
@@ -103,7 +139,7 @@ test("startVideo spiega che Veo vuole un account a pagamento su 403 e 429", asyn
 test("startVideo riporta gli altri errori HTTP con il loro stato", async () => {
   const fetchImpl = async () => jsonResponse({ error: "boom" }, { ok: false, status: 500 });
   await assert.rejects(
-    () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 4, resolution: "720p", fetchImpl }),
+    () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 8, resolution: "720p", fetchImpl }),
     /500/,
   );
 });
@@ -187,7 +223,7 @@ test("startVideo passa un AbortSignal a fetchImpl, con timeout configurabile", a
     prompt: "x",
     firstFrame: Buffer.from("a"),
     lastFrame: Buffer.from("b"),
-    durationSeconds: 4,
+    durationSeconds: 8,
     resolution: "720p",
     fetchImpl,
     requestTimeoutMs: 5000,
@@ -209,7 +245,7 @@ test("un fetch che va in timeout diventa un VeoError leggibile, non un AbortErro
         prompt: "x",
         firstFrame: Buffer.from("a"),
         lastFrame: Buffer.from("b"),
-        durationSeconds: 4,
+        durationSeconds: 8,
         resolution: "720p",
         fetchImpl,
         requestTimeoutMs: 10,
