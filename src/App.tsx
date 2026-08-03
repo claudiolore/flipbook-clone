@@ -7,12 +7,19 @@ import { AppShell } from "./components/AppShell";
 import { Canvas } from "./components/Canvas";
 import { ChainRail } from "./components/ChainRail";
 import { CommandBar } from "./components/CommandBar";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EmptyState } from "./components/EmptyState";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { PhotoChip } from "./components/PhotoChip";
 import { TopBar } from "./components/TopBar";
 import { TourOverlay } from "./components/TourOverlay";
 import type { VideoConfig } from "./types";
+
+/** Tour in attesa di conferma: gli id sono già congelati alla catena mostrata. */
+interface PendingTour {
+  pageIds: string[];
+  rigaPrezzo: string;
+}
 
 const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
 const PHOTO_PLACEHOLDER = "cosa vuoi sapere di questa foto? (opzionale)";
@@ -22,6 +29,7 @@ export function App() {
   const [query, setQuery] = useState("");
   const tour = useTour();
   const [tourStarting, setTourStarting] = useState(false);
+  const [pendingTour, setPendingTour] = useState<PendingTour | null>(null);
   const videoConfig = useRef<VideoConfig | null>(null);
 
   const page = state.pages[state.currentIndex];
@@ -92,16 +100,36 @@ export function App() {
           : `${transizioni} ${paroleTransizioni} × ${cfg.durationSeconds}s ≈ $${(
               transizioni * cfg.durationSeconds * cfg.costPerSecondUsd
             ).toFixed(2)}`;
-      if (!window.confirm(`${rigaPrezzo}\nLe clip già generate non si pagano di nuovo.\n\nGenero il video?`)) {
-        return;
-      }
+      // la conferma vive nella modale: tourStarting resta acceso finché non
+      // risponde, così il bottone Video non manda un secondo POST nel frattempo
+      setPendingTour({ pageIds, rigaPrezzo });
+    } catch (error) {
+      tourFailed(error);
+      setTourStarting(false);
+    }
+  }
+
+  async function confirmTour() {
+    if (!pendingTour) return;
+    const { pageIds } = pendingTour;
+    setPendingTour(null);
+    try {
       await tour.start(pageIds);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "errore sconosciuto";
-      dispatch({ type: "generation-failed", message: `Video non avviato: ${detail}` });
+      tourFailed(error);
     } finally {
       setTourStarting(false);
     }
+  }
+
+  function cancelTour() {
+    setPendingTour(null);
+    setTourStarting(false);
+  }
+
+  function tourFailed(error: unknown) {
+    const detail = error instanceof Error ? error.message : "errore sconosciuto";
+    dispatch({ type: "generation-failed", message: `Video non avviato: ${detail}` });
   }
 
   useEffect(() => {
@@ -174,6 +202,17 @@ export function App() {
           />
         }
       />
+      {pendingTour ? (
+        <ConfirmDialog
+          title="Genero il video?"
+          message={pendingTour.rigaPrezzo}
+          hint="Le clip già generate non si pagano di nuovo."
+          // non "Genera" secco: il bottone della barra si chiama già così
+          confirmLabel="Genera il video"
+          onConfirm={confirmTour}
+          onCancel={cancelTour}
+        />
+      ) : null}
       {tour.open ? (
         <TourOverlay
           state={tour.state}

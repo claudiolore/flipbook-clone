@@ -125,7 +125,7 @@ src/                     → client React + TypeScript
   api/client.ts          → chiamate tipizzate agli endpoint
   lib/resizeImage.ts     → resize della foto lato browser (max 1600 px)
   state/                 → bookReducer, tourReducer, useTour
-  components/            → guscio Workbench, rail, canvas, barra, player
+  components/            → guscio Workbench, rail, canvas, barra, player, modale
   *.test.ts(x)           → test del client (Vitest), accanto a state/ e components/
   styles/tokens.css      → sistema di token (colore, tipografia, spazio, motion)
   styles/global.css      → stili di base e le primitive di motion condivise

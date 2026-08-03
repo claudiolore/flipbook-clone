@@ -89,14 +89,27 @@ async function reachTourableState() {
 }
 
 describe("App - startTourFlow (il cancello sui soldi)", () => {
-  it("annullare la conferma non avvia il tour e riabilita il bottone", async () => {
+  it("la modale mostra il prezzo e tiene il bottone spento finché non risponde", async () => {
     const user = await reachTourableState();
     fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
-    vi.spyOn(window, "confirm").mockReturnValue(false);
 
     await user.click(screen.getByRole("button", { name: "Video" }));
 
-    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    const dialog = await screen.findByRole("dialog", { name: "Genero il video?" });
+    // 1 transizione × 4s × $0.40
+    expect(dialog).toHaveTextContent("1 transizione × 4s ≈ $1.60");
+    expect(screen.getByRole("button", { name: "Video" })).toBeDisabled();
+    expect(startTour).not.toHaveBeenCalled();
+  });
+
+  it("annullare la conferma non avvia il tour e riabilita il bottone", async () => {
+    const user = await reachTourableState();
+    fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
+
+    await user.click(screen.getByRole("button", { name: "Video" }));
+    await user.click(await screen.findByRole("button", { name: "Annulla" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(startTour).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole("button", { name: "Video" })).not.toBeDisabled());
   });
@@ -105,9 +118,9 @@ describe("App - startTourFlow (il cancello sui soldi)", () => {
     const user = await reachTourableState();
     fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
     startTour.mockResolvedValueOnce(TOUR_JOB);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
 
     await user.click(screen.getByRole("button", { name: "Video" }));
+    await user.click(await screen.findByRole("button", { name: "Genera il video" }));
 
     await waitFor(() => expect(startTour).toHaveBeenCalledTimes(1));
     expect(startTour).toHaveBeenCalledWith([PAGE_1.id, PAGE_2.id]);

@@ -1,0 +1,98 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  /* sopra l'overlay del video (z-index 10): i due non convivono, ma se un
+     giorno lo facessero la domanda deve stare davanti alla risposta */
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  background: color-mix(in oklab, var(--color-ink-deep) 55%, transparent);
+}
+
+.card {
+  width: min(100%, 44ch);
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  border: var(--rule-hairline) solid var(--color-rule);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-3);
+  animation: page-in var(--dur-base) var(--ease-out);
+}
+
+.title {
+  font-size: var(--text-xl);
+}
+
+.message {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.cancel,
+.confirm {
+  min-height: var(--control-height);
+  white-space: nowrap;
+  padding: var(--space-xs) var(--space-lg);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.cancel {
+  border: var(--rule-hairline) solid var(--color-rule);
+  background: none;
+  color: var(--color-ink-soft);
+}
+
+.cancel:hover {
+  background: var(--color-paper-2);
+}
+
+.cancel:active {
+  background: var(--color-accent-soft);
+}
+
+.confirm {
+  border: var(--rule-hairline) solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 600;
+}
+
+.confirm:hover {
+  opacity: 0.9;
+}
+
+.confirm:active {
+  opacity: 0.8;
+}
+
+/* schermi stretti: i due bottoni a piena riga, la conferma per ultima */
+@media (max-width: 414px) {
+  .actions {
+    flex-direction: column-reverse;
+  }
+
+  .cancel,
+  .confirm {
+    width: 100%;
+  }
+}
