@@ -24,6 +24,7 @@ export type TourAction =
   | { type: "started"; job: TourJob }
   | { type: "polled"; job: TourJob }
   | { type: "gone" }
+  | { type: "clip-broken" }
   | { type: "clip-ended" }
   | { type: "speed"; value: number }
   | { type: "closed" };
@@ -45,6 +46,17 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
 
     case "gone":
       return { ...state, gone: true };
+
+    case "clip-broken": {
+      // la clip risulta pronta al server ma il suo buffer è uscito dalla memoria:
+      // il <video> non carica e onEnded non scatterà mai, quindi lo diciamo
+      const clips = state.clips.map((clip, i) =>
+        i === state.index
+          ? { ...clip, status: "error" as const, error: "la clip non è più in memoria del server" }
+          : clip,
+      );
+      return { ...state, clips };
+    }
 
     case "clip-ended":
       return { ...state, index: state.index + 1 };

@@ -45,6 +45,34 @@ describe("tourReducer", () => {
     expect(state.gone).toBe(true);
   });
 
+  it("clip-broken segna in errore solo la clip in corso, lasciando le altre intatte", () => {
+    let state = tourReducer(initialTourState, {
+      type: "started",
+      job: job([clip(0, "ready", "/api/asset/a"), clip(1, "ready", "/api/asset/b")]),
+    });
+    state = tourReducer(state, { type: "clip-ended" }); // ora in riproduzione la clip 1
+    state = tourReducer(state, { type: "clip-broken" });
+
+    expect(state.clips[0]).toEqual(clip(0, "ready", "/api/asset/a"));
+    expect(state.clips[1].status).toBe("error");
+    expect(state.clips[1].error).toBe("la clip non è più in memoria del server");
+
+    const view = playbackView(state);
+    expect(view.kind).toBe("waiting");
+    expect(view.kind === "waiting" && view.message).toBe(
+      "Generazione interrotta: la clip non è più in memoria del server",
+    );
+  });
+
+  it("clip-broken non alza il flag gone: resta distinguibile dal polling sparito", () => {
+    let state = tourReducer(initialTourState, {
+      type: "started",
+      job: job([clip(0, "ready", "/api/asset/a")]),
+    });
+    state = tourReducer(state, { type: "clip-broken" });
+    expect(state.gone).toBe(false);
+  });
+
   it("closed torna allo stato iniziale", () => {
     let state = tourReducer(initialTourState, { type: "started", job: job([clip(0, "ready", "/x")]) });
     state = tourReducer(state, { type: "closed" });
