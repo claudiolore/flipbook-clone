@@ -1,6 +1,11 @@
 /* Hallmark · genre: editorial · macrostructure: Workbench · theme: Almanac
  * enrichment: none (typography only) · nav: N9 · footer: Ft2
  * axes: paper light · display roman-serif · accent warm
+ * pre-emit critique: P5 H4 E4 S5 R5 V5
+ * slop test: contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46)
+ * chrome: pass (47) · tokens: pass (48) · responsive: pass (49) · icons: pass (30)
+ * mobile: pass nel codice (34, 49, 50–57); resa a 320/375/414/768 px non ancora
+ * verificata in un browser — vedi browser-checklist.md
  */
 :root {
   /* Colore — OKLCH derivata dalla palette carta/acquerello originale */
@@ -12,8 +17,14 @@
   --color-rule: oklch(83% 0.048 92);
   --color-accent: oklch(52.9% 0.113 39);
   --color-accent-soft: oklch(52.9% 0.113 39 / 0.12);
+  /* inchiostro obbligatorio quando l'accento riempie una superficie con testo:
+     paper-3 su accent misura 5.04:1 (APCA Lc 75) */
+  --color-accent-ink: var(--color-paper-3);
   --color-ink-deep: oklch(16% 0.008 76);
   --color-paper-on-deep: oklch(88% 0.02 90);
+  /* l'accento normale su ink-deep resta a 3.49:1 (Lc 24): sulle superfici scure
+     serve la variante chiara, che misura 9.36:1 (Lc 62) */
+  --color-accent-on-deep: oklch(78% 0.105 39);
   --color-focus: oklch(52.9% 0.113 39);
 
   /* Tipografia */
@@ -55,4 +66,6 @@
   /* Misure del guscio */
   --rail-width: 132px;
   --bar-height: 64px;
+  /* altezza condivisa dei controlli di un form: pavimento di 44px per il tocco */
+  --control-height: 44px;
 }

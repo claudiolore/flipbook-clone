@@ -11,14 +11,25 @@
   gap: var(--space-xs);
 }
 
+/* i tre controlli del form condividono una sola altezza di base: un campo da
+   40px accanto a un bottone da 44px è la sfasatura più comune nei form */
+.attach,
+.input,
+.submit {
+  min-height: var(--control-height);
+}
+
 .attach {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2xs);
   white-space: nowrap;
   padding: var(--space-xs) var(--space-sm);
   border: var(--rule-hairline) solid var(--color-rule);
   border-radius: var(--radius-md);
+  /* icona e testo hanno altezze diverse: line-height: 1 tiene la riga */
+  line-height: 1;
   cursor: pointer;
   color: var(--color-ink-soft);
   /* solo transform/opacity si animano: lo scambio di sfondo all'hover è istantaneo */
@@ -26,6 +37,17 @@
 
 .attach:hover {
   background: var(--color-paper-2);
+}
+
+.attach:active {
+  background: var(--color-accent-soft);
+}
+
+/* il campo file sta subito prima dell'etichetta: quando è disabilitato
+   l'etichetta deve mostrarlo, altrimenti resta un bersaglio che non risponde */
+.fileInput:disabled + .attach {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .attachLabel {
@@ -45,7 +67,8 @@
 }
 
 .input:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .submit {
@@ -54,7 +77,7 @@
   border: var(--rule-hairline) solid var(--color-accent);
   border-radius: var(--radius-md);
   background: var(--color-accent);
-  color: var(--color-paper-3);
+  color: var(--color-accent-ink);
   font-weight: 600;
   cursor: pointer;
   transition: opacity var(--dur-fast) var(--ease-out);
@@ -64,8 +87,12 @@
   opacity: 0.9;
 }
 
+.submit:active:not(:disabled) {
+  opacity: 0.8;
+}
+
 .submit:disabled {
-  opacity: 0.4;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 

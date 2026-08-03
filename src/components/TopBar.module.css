@@ -17,11 +17,13 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--color-ink-soft);
+  color: var(--color-ink);
 }
 
+/* la barra resta più leggera delle cifre, ma --color-rule su carta misurava
+   1.40:1: per un glifo che porta informazione serve almeno 4.5:1 */
 .slash {
-  color: var(--color-rule);
+  color: var(--color-ink-soft);
 }
 
 .actions {
@@ -41,6 +43,9 @@
   background: var(--color-paper-3);
   font-size: var(--text-sm);
   font-weight: 500;
+  /* icona e testo hanno altezze diverse: senza line-height: 1 l'interlinea
+     ereditata da html allunga il bottone e sfalsa la riga */
+  line-height: 1;
   cursor: pointer;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
@@ -54,7 +59,7 @@
 }
 
 .action:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 

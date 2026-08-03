@@ -36,6 +36,10 @@
   background: var(--color-accent-soft);
 }
 
+.seed:active {
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+}
+
 .steps {
   display: grid;
   gap: var(--space-xs);
@@ -62,5 +66,12 @@
 @media (max-width: 414px) {
   .statement {
     font-size: var(--text-2xl);
+  }
+
+  /* il seme più lungo è largo ~211px e sta in un'area che a 320px offre 224px:
+     alleggerire il margine interno gli lascia respiro invece di farlo tagliare
+     da overflow-x: clip */
+  .empty {
+    padding: var(--space-sm);
   }
 }

@@ -67,6 +67,7 @@ export function Canvas({ page, loading, empty, onDig, onPhotoDropped }: Props) {
               key={ripple.key}
               className={styles.ripple}
               style={{ left: ripple.left, top: ripple.top }}
+              aria-hidden="true"
             />
           ))}
         </figure>
@@ -77,7 +78,7 @@ export function Canvas({ page, loading, empty, onDig, onPhotoDropped }: Props) {
       {loading ? (
         <div className={styles.developing} role="status">
           <span className={styles.developingText}>{loading}</span>
-          <span className={styles.developingRule} />
+          <span className={styles.developingRule} aria-hidden="true" />
         </div>
       ) : null}
     </div>

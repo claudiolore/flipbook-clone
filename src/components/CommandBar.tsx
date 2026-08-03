@@ -39,6 +39,7 @@ export function CommandBar({
         <input
           ref={fileRef}
           id={inputId}
+          className={styles.fileInput}
           type="file"
           accept="image/png,image/jpeg,image/webp"
           hidden

@@ -80,6 +80,14 @@
   line-height: 0;
 }
 
+.remove:hover {
+  color: var(--color-ink);
+}
+
+.remove:active {
+  opacity: 0.6;
+}
+
 @media (max-width: 414px) {
   .switchLabel {
     white-space: normal;

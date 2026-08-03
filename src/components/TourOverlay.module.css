@@ -6,6 +6,9 @@
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--color-ink-deep);
   color: var(--color-paper-on-deep);
+  /* l'anello di focus normale su questo fondo scuro sta a 3.49:1 (APCA Lc 24):
+     dentro l'overlay la variabile passa alla variante chiara e sale a 9.36:1 */
+  --color-focus: var(--color-accent-on-deep);
 }
 
 .stage {
@@ -57,7 +60,7 @@
 .speedValue {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--color-accent);
+  color: var(--color-accent-on-deep);
 }
 
 .close {
@@ -71,9 +74,15 @@
   border-radius: var(--radius-md);
   background: none;
   color: inherit;
+  /* icona e testo hanno altezze diverse: line-height: 1 tiene la riga */
+  line-height: 1;
   cursor: pointer;
 }
 
 .close:hover {
   background: color-mix(in oklab, var(--color-paper-on-deep) 12%, transparent);
+}
+
+.close:active {
+  background: color-mix(in oklab, var(--color-paper-on-deep) 22%, transparent);
 }

@@ -37,16 +37,6 @@
   border: none;
   background: none;
   cursor: pointer;
-  opacity: 0.7;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
-.link[data-active="on"] {
-  opacity: 1;
-}
-
-.link:hover:not(:disabled) {
-  opacity: 1;
 }
 
 .link:disabled {
@@ -68,12 +58,25 @@
   color: var(--color-accent);
 }
 
+/* la velatura sta sulla miniatura e non sull'intero bottone: applicata al
+   bottone smorzava anche il numero, che scendeva a 3.29:1 su carta */
 .thumb {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border: var(--rule-hairline) solid var(--color-rule);
+  opacity: 0.7;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.link[data-active="on"] .thumb,
+.link:hover:not(:disabled) .thumb {
+  opacity: 1;
+}
+
+.link:active:not(:disabled) .thumb {
+  border-color: var(--color-accent);
 }
 
 .colophon {
@@ -85,6 +88,11 @@
 
 .repo {
   color: inherit;
+}
+
+.repo:hover,
+.repo:active {
+  color: var(--color-accent);
 }
 
 @media (max-width: 768px) {

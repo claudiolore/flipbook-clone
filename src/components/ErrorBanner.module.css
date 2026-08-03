@@ -21,3 +21,11 @@
   cursor: pointer;
   line-height: 0;
 }
+
+.close:hover {
+  color: var(--color-ink);
+}
+
+.close:active {
+  opacity: 0.6;
+}
