@@ -1,9 +1,12 @@
-# Infinite Book — clone di flipbook.page
+# Infinite Book
 
 Un "browser visivo infinito": digiti un tema, l'AI (Gemini / Nano Banana) genera
 una pagina illustrata in stile carta beige/acquerello. Clicchi su un punto
 dell'immagine e l'AI genera la pagina successiva, "scavando" dentro quel punto
-— all'infinito.
+— all'infinito. Quando la catena ti piace, Veo la trasforma in un video.
+
+Client React + TypeScript, server Express. Nessun database, nessun file su
+disco: tutto vive in memoria finché il server è acceso.
 
 ## Come funziona
 
@@ -31,6 +34,7 @@ normalmente).
 
 Le foto vengono ridimensionate nel browser (lato lungo max 1600 px) prima
 dell'invio e restano in memoria del server: non tocca il disco nessun file.
+Formati accettati: PNG, JPEG e WebP, fino a 6 MB.
 
 ## Video del percorso
 
@@ -47,26 +51,44 @@ ultimo. Il risultato è uno zoom animato dentro il punto che avevi cliccato.
   rifare lo stesso video nella stessa sessione non costa nulla. **Un riavvio
   del server le perde**, e rigenerarle costa di nuovo.
 - **Veo non ha piano gratuito.** Serve una chiave con la fatturazione attiva.
-  Col modello di default (`veo-3.1-lite-generate-preview`, 720p, 4 s) una
-  transizione costa circa $0.20, e prima di generare ti viene chiesta conferma
-  con la stima totale. Il modello si cambia in `.env` con `VEO_MODEL`.
+  Ogni clip dura 8 secondi — l'unica durata che Veo accetta quando la richiesta
+  porta anche l'ultimo fotogramma — quindi col modello di default
+  (`veo-3.1-lite-generate-preview`, 720p, $0.05/s) una transizione costa circa
+  **$0.40**. Prima di generare l'app chiede conferma con la stima totale. Il
+  modello si cambia in `.env` con `VEO_MODEL`.
 
 ## Requisiti
 
 - Node.js 18 o superiore
 - Una chiave API Gemini gratuita: https://aistudio.google.com/apikey
+  (per i video serve invece un progetto con la fatturazione attiva)
 - Circa 512 MB di RAM liberi per la cache degli asset (regolabile con `MEMORY_CAP_MB`)
 
 ## Installazione
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env     # su Windows: copy .env.example .env
 # apri .env e incolla la tua GEMINI_API_KEY
+npm run build
 npm start
 ```
 
 Poi apri http://localhost:3000
+
+## Configurazione
+
+Tutte le variabili sono documentate in [`.env.example`](.env.example):
+
+| Variabile | Default | A cosa serve |
+|---|---|---|
+| `GEMINI_API_KEY` | — | obbligatoria, chiave di Google AI Studio |
+| `GEMINI_IMAGE_MODEL` | `gemini-3.1-flash-image-preview` | modello che disegna le pagine |
+| `VEO_MODEL` | `veo-3.1-lite-generate-preview` | modello che genera le clip |
+| `VEO_RESOLUTION` | `720p` | risoluzione delle clip |
+| `VEO_DURATION_SECONDS` | `8` | unica durata valida con primo e ultimo fotogramma |
+| `MEMORY_CAP_MB` | `512` | tetto della cache in RAM, poi eviction LRU |
+| `PORT` | `3000` | porta del server |
 
 ## Sviluppo
 
@@ -78,12 +100,14 @@ npm test           # test di lib/ (node --test) + test del client (Vitest)
 npm run typecheck  # tsc --noEmit
 ```
 
+I test non chiamano mai l'API di Google: le chiamate di rete sono stubbate.
+
 ## Niente su disco
 
 Immagini, foto e clip vivono in un deposito in memoria con tetto LRU
-(`MEMORY_CAP_MB`, default 512). Non esistono `public/generated/`,
-`public/clips/` né `pages.json`: chi clona il repository non ha niente da
-pulire, e un riavvio del server riparte da zero.
+(`MEMORY_CAP_MB`, default 512). Non esiste nessuna cartella di output né
+`pages.json`: chi clona il repository non ha niente da pulire, e un riavvio del
+server riparte da zero.
 
 ## Note
 
@@ -101,8 +125,6 @@ pulire, e un riavvio del server riparte da zero.
   liberamente per ottenere un'estetica diversa. Il suo gemello fotografico,
   usato quando la catena parte da una foto tenuta così com'è, è
   `PHOTO_STYLE_DESCRIPTION`.
-- I test unitari coprono `lib/` e non chiamano l'API: `npm test`.
-- Le foto accettate sono PNG, JPEG e WebP, fino a 6 MB.
 
 ## Struttura del progetto
 

@@ -33,7 +33,7 @@ export function ChainRail({ pages, currentIndex, disabled, onSelect }: Props) {
       </ol>
       <p className={styles.colophon}>
         Infinite Book · Gemini + Veo ·{" "}
-        <a className={styles.repo} href="https://github.com/claudiolore/flipbook-clone">
+        <a className={styles.repo} href="https://github.com/claudiolore/INFINITE-BOOK">
           codice
         </a>
       </p>

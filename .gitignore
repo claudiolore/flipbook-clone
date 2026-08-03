@@ -1,3 +1,28 @@
-/.env
+# Segreti: la chiave API vive solo qui
+.env
+.env.*
+!.env.example
+
+# Dipendenze e build
 node_modules/
 dist/
+*.tsbuildinfo
+
+# Strumenti di sviluppo locali (non fanno parte del progetto)
+.claude/
+.hallmark/
+.superpowers/
+docs/superpowers/
+
+# Log
+*.log
+npm-debug.log*
+logs/
+
+# Editor e sistema operativo
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

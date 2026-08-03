@@ -1,9 +1,17 @@
 {
-  "name": "flipbook-clone",
+  "name": "infinite-book",
   "version": "1.0.0",
-  "description": "Un clone di flipbook.page: browser visivo infinito generato dall'AI (Gemini / Nano Banana)",
+  "private": true,
+  "description": "Browser visivo infinito: l'AI disegna una pagina, clicchi un punto e ci scava dentro",
   "type": "module",
   "main": "server.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/claudiolore/INFINITE-BOOK.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"node --watch server.js\" \"vite\"",
     "build": "vite build",

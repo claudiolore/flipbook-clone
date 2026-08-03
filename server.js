@@ -27,7 +27,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
 const VEO_MODEL = process.env.VEO_MODEL || "veo-3.1-lite-generate-preview";
 // Veo accetta 4, 6 o 8 secondi, ma non quando la richiesta porta anche il
-// fotogramma finale: lì l'unica durata valida è 8. Ogni clip del flipbook è
+// fotogramma finale: lì l'unica durata valida è 8. Ogni clip del video è
 // una transizione fra due fotogrammi, quindi 8 è l'unica scelta possibile.
 function resolveVeoDuration(rawValue) {
   if (rawValue === undefined || rawValue === "") return LAST_FRAME_DURATION_SECONDS;
@@ -463,5 +463,5 @@ if (fssync.existsSync(DIST_DIR)) {
 }
 
 app.listen(PORT, () => {
-  console.log(`\n📖 Flipbook clone in ascolto su http://localhost:${PORT}\n`);
+  console.log(`\n📖 Infinite Book in ascolto su http://localhost:${PORT}\n`);
 });
