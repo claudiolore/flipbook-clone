@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("useTour", () => {
-  it("start apre il player e avvia il polling", async () => {
+  it("start opens the player and begins polling", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
     fetchTour.mockResolvedValue(job("done", "ready"));
 
@@ -46,7 +46,7 @@ describe("useTour", () => {
     expect(result.current.state.clips[0].status).toBe("ready");
   });
 
-  it("il polling si ferma quando il job è finito", async () => {
+  it("the polling stops once the job is finished", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
     fetchTour.mockResolvedValue(job("done", "ready"));
 
@@ -65,9 +65,9 @@ describe("useTour", () => {
     expect(fetchTour.mock.calls.length).toBe(callsAfterDone);
   });
 
-  it("una risposta non-ok segna il tour come sparito e smette di interrogare", async () => {
+  it("a non-ok response marks the tour as gone and stops asking", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
-    fetchTour.mockRejectedValue(new ApiError("tour non trovato", 404));
+    fetchTour.mockRejectedValue(new ApiError("tour not found", 404));
 
     const { result } = renderHook(() => useTour());
     await act(async () => {
@@ -85,9 +85,9 @@ describe("useTour", () => {
     expect(fetchTour.mock.calls.length).toBe(calls);
   });
 
-  it("un errore di rete non ferma il polling: si riprova al giro dopo", async () => {
+  it("a network error does not stop the polling: it retries on the next round", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
-    fetchTour.mockRejectedValueOnce(new ApiError("Il server non risponde.", 0));
+    fetchTour.mockRejectedValueOnce(new ApiError("The server is not responding.", 0));
     fetchTour.mockResolvedValue(job("done", "ready"));
 
     const { result } = renderHook(() => useTour());
@@ -104,7 +104,7 @@ describe("useTour", () => {
     expect(result.current.state.status).toBe("done");
   });
 
-  it("close azzera lo stato e interrompe il polling", async () => {
+  it("close wipes the state and interrupts the polling", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
     fetchTour.mockResolvedValue(job("running", "pending"));
 
@@ -122,7 +122,7 @@ describe("useTour", () => {
     expect(fetchTour.mock.calls.length).toBe(calls);
   });
 
-  it("chiudere mentre una risposta è in volo non la lascia atterrare sullo stato azzerato", async () => {
+  it("closing while a response is in flight does not let it land on the wiped state", async () => {
     startTour.mockResolvedValue(job("running", "pending"));
     let resolveFetch!: (value: Awaited<ReturnType<typeof fetchTour>>) => void;
     fetchTour.mockImplementation(
@@ -137,7 +137,7 @@ describe("useTour", () => {
       await result.current.start(["a".repeat(24), "b".repeat(24)]);
     });
     await act(async () => {
-      // fa scattare il poll: fetchTour è stata chiamata e resta in sospeso
+      // fires the poll: fetchTour has been called and stays pending
       await vi.advanceTimersByTimeAsync(3000);
     });
 
@@ -145,7 +145,7 @@ describe("useTour", () => {
     expect(result.current.state).toEqual(initialTourState);
 
     await act(async () => {
-      // la risposta arriva solo ora, a chiusura già avvenuta
+      // the response arrives only now, after the close already happened
       resolveFetch(job("done", "ready"));
       await vi.advanceTimersByTimeAsync(0);
     });

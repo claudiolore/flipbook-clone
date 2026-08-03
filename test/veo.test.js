@@ -22,25 +22,25 @@ function jsonResponse(body, { ok = true, status = 200 } = {}) {
   };
 }
 
-test("costPerSecond conosce i tre modelli e ricade su null per l'ignoto", () => {
+test("costPerSecond knows the three models and falls back to null for the unknown", () => {
   assert.equal(costPerSecond(LITE, "720p"), 0.05);
   assert.equal(costPerSecond("veo-3.1-fast-generate-preview", "720p"), 0.1);
   assert.equal(costPerSecond("veo-3.1-generate-preview", "720p"), 0.4);
-  // null, non 0: un prezzo ignoto non deve mai sembrare un prezzo gratis
-  assert.equal(costPerSecond("modello-inventato", "720p"), null);
+  // null, not 0: an unknown price must never look like a free one
+  assert.equal(costPerSecond("made-up-model", "720p"), null);
   assert.equal(costPerSecond(LITE, "4k"), null);
 });
 
-test("estimateCostUsd moltiplica clip, secondi e prezzo", () => {
-  // tolleranza: sono moltiplicazioni fra decimali binari
-  const stima = estimateCostUsd({ model: LITE, resolution: "720p", durationSeconds: 4, clips: 5 });
-  assert.ok(Math.abs(stima - 1) < 1e-9, `stima ${stima}`);
+test("estimateCostUsd multiplies clips, seconds and price", () => {
+  // tolerance: these are multiplications between binary decimals
+  const estimate = estimateCostUsd({ model: LITE, resolution: "720p", durationSeconds: 4, clips: 5 });
+  assert.ok(Math.abs(estimate - 1) < 1e-9, `estimate ${estimate}`);
   assert.equal(estimateCostUsd({ model: LITE, resolution: "720p", durationSeconds: 4, clips: 0 }), 0);
 });
 
-test("estimateCostUsd restituisce null se il modello o la risoluzione non sono nel listino", () => {
+test("estimateCostUsd returns null when the model or the resolution is not in the price list", () => {
   assert.equal(
-    estimateCostUsd({ model: "modello-inventato", resolution: "720p", durationSeconds: 4, clips: 5 }),
+    estimateCostUsd({ model: "made-up-model", resolution: "720p", durationSeconds: 4, clips: 5 }),
     null,
   );
   assert.equal(
@@ -49,19 +49,19 @@ test("estimateCostUsd restituisce null se il modello o la risoluzione non sono n
   );
 });
 
-test("extractVideoUri legge l'uri dalla risposta", () => {
+test("extractVideoUri reads the uri out of the response", () => {
   const op = {
     response: { generateVideoResponse: { generatedSamples: [{ video: { uri: "https://x/v.mp4" } }] } },
   };
   assert.equal(extractVideoUri(op), "https://x/v.mp4");
 });
 
-test("extractVideoUri protesta se l'uri manca", () => {
+test("extractVideoUri complains when the uri is missing", () => {
   assert.throws(() => extractVideoUri({ response: {} }), VeoError);
   assert.throws(() => extractVideoUri(null), VeoError);
 });
 
-test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'operazione", async () => {
+test("startVideo sends the first and last frame and returns the operation name", async () => {
   let seen = null;
   const fetchImpl = async (url, init) => {
     seen = { url, init, body: JSON.parse(init.body) };
@@ -71,9 +71,9 @@ test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'oper
   const name = await startVideo({
     apiKey: "K",
     model: LITE,
-    prompt: "muoviti",
-    firstFrame: Buffer.from("primo"),
-    lastFrame: Buffer.from("ultimo"),
+    prompt: "move",
+    firstFrame: Buffer.from("first"),
+    lastFrame: Buffer.from("last"),
     durationSeconds: 8,
     resolution: "720p",
     fetchImpl,
@@ -83,20 +83,20 @@ test("startVideo manda primo e ultimo fotogramma e restituisce il nome dell'oper
   assert.match(seen.url, /models\/veo-3\.1-lite-generate-preview:predictLongRunning$/);
   assert.equal(seen.init.headers["x-goog-api-key"], "K");
   const instance = seen.body.instances[0];
-  assert.equal(instance.prompt, "muoviti");
-  // :predictLongRunning vuole i byte in `bytesBase64Encoded`, non nella forma
-  // `inlineData` di generateContent: quella risposta 400 con
+  assert.equal(instance.prompt, "move");
+  // :predictLongRunning wants the bytes in `bytesBase64Encoded`, not in
+  // generateContent's `inlineData` shape: that one answers 400 with
   // "`inlineData` isn't supported by this model".
   assert.equal(instance.image.mimeType, "image/png");
-  assert.equal(instance.image.bytesBase64Encoded, Buffer.from("primo").toString("base64"));
+  assert.equal(instance.image.bytesBase64Encoded, Buffer.from("first").toString("base64"));
   assert.equal(instance.lastFrame.mimeType, "image/png");
-  assert.equal(instance.lastFrame.bytesBase64Encoded, Buffer.from("ultimo").toString("base64"));
+  assert.equal(instance.lastFrame.bytesBase64Encoded, Buffer.from("last").toString("base64"));
   assert.equal("inlineData" in instance.image, false);
   assert.equal("inlineData" in instance.lastFrame, false);
   assert.deepEqual(seen.body.parameters, { aspectRatio: "16:9", resolution: "720p", durationSeconds: 8 });
 });
 
-test("startVideo rifiuta subito una durata diversa da 8 secondi, senza chiamare Veo", async () => {
+test("startVideo refuses a duration other than 8 seconds right away, without calling Veo", async () => {
   for (const durationSeconds of [4, 6]) {
     let called = false;
     const fetchImpl = async () => {
@@ -109,34 +109,34 @@ test("startVideo rifiuta subito una durata diversa da 8 secondi, senza chiamare 
         startVideo({
           apiKey: "K",
           model: LITE,
-          prompt: "muoviti",
-          firstFrame: Buffer.from("primo"),
-          lastFrame: Buffer.from("ultimo"),
+          prompt: "move",
+          firstFrame: Buffer.from("first"),
+          lastFrame: Buffer.from("last"),
           durationSeconds,
           resolution: "720p",
           fetchImpl,
         }),
       (err) => {
         assert.ok(err instanceof VeoError);
-        assert.match(err.message, /8 secondi/);
+        assert.match(err.message, /8-second/);
         return true;
       },
     );
-    assert.equal(called, false, "non deve nemmeno provare a chiamare Veo");
+    assert.equal(called, false, "it must not even try to call Veo");
   }
 });
 
-test("startVideo spiega che Veo vuole un account a pagamento su 403 e 429", async () => {
+test("startVideo explains that Veo wants a paid account on 403 and 429", async () => {
   for (const status of [403, 429]) {
     const fetchImpl = async () => jsonResponse({ error: "no" }, { ok: false, status });
     await assert.rejects(
       () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 8, resolution: "720p", fetchImpl }),
-      /pagamento/,
+      /billing/,
     );
   }
 });
 
-test("startVideo riporta gli altri errori HTTP con il loro stato", async () => {
+test("startVideo reports the other HTTP errors with their status", async () => {
   const fetchImpl = async () => jsonResponse({ error: "boom" }, { ok: false, status: 500 });
   await assert.rejects(
     () => startVideo({ apiKey: "K", model: LITE, prompt: "x", firstFrame: Buffer.from("a"), lastFrame: Buffer.from("b"), durationSeconds: 8, resolution: "720p", fetchImpl }),
@@ -144,25 +144,25 @@ test("startVideo riporta gli altri errori HTTP con il loro stato", async () => {
   );
 });
 
-test("pollOperation aspetta finché done diventa true", async () => {
-  const risposte = [{ done: false }, { done: false }, { done: true, response: { ok: 1 } }];
-  let chiamate = 0;
-  let dormite = 0;
+test("pollOperation waits until done turns true", async () => {
+  const answers = [{ done: false }, { done: false }, { done: true, response: { ok: 1 } }];
+  let calls = 0;
+  let sleeps = 0;
   const op = await pollOperation({
     apiKey: "K",
     name: "models/veo/operations/123",
-    fetchImpl: async () => jsonResponse(risposte[chiamate++]),
-    sleep: async () => { dormite += 1; },
+    fetchImpl: async () => jsonResponse(answers[calls++]),
+    sleep: async () => { sleeps += 1; },
     intervalMs: 10,
     timeoutMs: 1000,
     now: () => 0,
   });
-  assert.equal(chiamate, 3);
-  assert.equal(dormite, 2);
+  assert.equal(calls, 3);
+  assert.equal(sleeps, 2);
   assert.deepEqual(op.response, { ok: 1 });
 });
 
-test("pollOperation si arrende dopo il timeout", async () => {
+test("pollOperation gives up after the timeout", async () => {
   let t = 0;
   await assert.rejects(
     () => pollOperation({
@@ -174,24 +174,24 @@ test("pollOperation si arrende dopo il timeout", async () => {
       timeoutMs: 1000,
       now: () => t,
     }),
-    /in tempo|timeout/i,
+    /in time|timeout/i,
   );
 });
 
-test("pollOperation propaga un errore dell'operazione", async () => {
+test("pollOperation propagates an error of the operation", async () => {
   await assert.rejects(
     () => pollOperation({
       apiKey: "K",
       name: "op",
-      fetchImpl: async () => jsonResponse({ done: true, error: { message: "quota finita" } }),
+      fetchImpl: async () => jsonResponse({ done: true, error: { message: "quota exhausted" } }),
       sleep: async () => {},
       now: () => 0,
     }),
-    /quota finita/,
+    /quota exhausted/,
   );
 });
 
-test("downloadVideo restituisce i byte del video", async () => {
+test("downloadVideo returns the video bytes", async () => {
   const bytes = Uint8Array.from([1, 2, 3, 4]);
   const fetchImpl = async (url, init) => {
     assert.equal(url, "https://x/v.mp4");
@@ -203,15 +203,15 @@ test("downloadVideo restituisce i byte del video", async () => {
   assert.deepEqual([...buf], [1, 2, 3, 4]);
 });
 
-test("downloadVideo protesta se il download fallisce", async () => {
-  const fetchImpl = async () => ({ ok: false, status: 404, text: async () => "manca" });
+test("downloadVideo complains when the download fails", async () => {
+  const fetchImpl = async () => ({ ok: false, status: 404, text: async () => "missing" });
   await assert.rejects(() => downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl }), /404/);
 });
 
-// --- Timeout: ogni chiamata a Veo ha una scadenza, e superarla non deve mai
-// far trapelare un AbortError grezzo né bloccare il chiamante per sempre ---
+// --- Timeouts: every call to Veo has a deadline, and passing it must never
+// leak a raw AbortError nor block the caller forever ---
 
-test("startVideo passa un AbortSignal a fetchImpl, con timeout configurabile", async () => {
+test("startVideo passes an AbortSignal to fetchImpl, with a configurable timeout", async () => {
   let seenInit = null;
   const fetchImpl = async (url, init) => {
     seenInit = init;
@@ -228,10 +228,10 @@ test("startVideo passa un AbortSignal a fetchImpl, con timeout configurabile", a
     fetchImpl,
     requestTimeoutMs: 5000,
   });
-  assert.ok(seenInit.signal instanceof AbortSignal, "deve passare un AbortSignal a fetchImpl");
+  assert.ok(seenInit.signal instanceof AbortSignal, "it must pass an AbortSignal to fetchImpl");
 });
 
-test("un fetch che va in timeout diventa un VeoError leggibile, non un AbortError grezzo", async () => {
+test("a fetch that times out becomes a readable VeoError, not a raw AbortError", async () => {
   const fetchImpl = async () => {
     const err = new Error("The operation was aborted.");
     err.name = "AbortError";
@@ -251,22 +251,22 @@ test("un fetch che va in timeout diventa un VeoError leggibile, non un AbortErro
         requestTimeoutMs: 10,
       }),
     (err) => {
-      assert.ok(err instanceof VeoError, "deve restare un VeoError, non un AbortError");
+      assert.ok(err instanceof VeoError, "it must stay a VeoError, not an AbortError");
       assert.notEqual(err.name, "AbortError");
-      assert.match(err.message, /risposto|secondi/i);
+      assert.match(err.message, /answer|seconds/i);
       return true;
     },
   );
 });
 
-test("pollOperation non abbandona la clip al primo timeout di una singola fetch: ripete finché una risposta arriva", async () => {
-  let chiamate = 0;
+test("pollOperation does not abandon the clip on the first timeout of a single fetch: it repeats until an answer arrives", async () => {
+  let calls = 0;
   const op = await pollOperation({
     apiKey: "K",
     name: "op",
     fetchImpl: async () => {
-      chiamate += 1;
-      if (chiamate === 1) {
+      calls += 1;
+      if (calls === 1) {
         const err = new Error("timed out");
         err.name = "TimeoutError";
         throw err;
@@ -278,14 +278,14 @@ test("pollOperation non abbandona la clip al primo timeout di una singola fetch:
     timeoutMs: 1000,
     now: () => 0,
   });
-  // due chiamate: quella che va in timeout e quella, successiva, che risponde.
-  // Se il primo timeout facesse fallire pollOperation, runJob avvierebbe una
-  // nuova operazione Veo mentre la prima è ancora viva — pagando due volte.
-  assert.equal(chiamate, 2);
+  // two calls: the one that times out and the next one, which answers. If the
+  // first timeout made pollOperation fail, runJob would start a new Veo
+  // operation while the first is still alive — paying twice.
+  assert.equal(calls, 2);
   assert.deepEqual(op.response, { ok: 1 });
 });
 
-test("pollOperation si arrende con il messaggio di timeout italiano se il timeout persiste oltre la scadenza complessiva", async () => {
+test("pollOperation gives up with the timeout message if the timeout persists past the overall deadline", async () => {
   let t = 0;
   const fetchImpl = async () => {
     const err = new Error("timed out");
@@ -307,16 +307,16 @@ test("pollOperation si arrende con il messaggio di timeout italiano se il timeou
     (err) => {
       assert.ok(err instanceof VeoError);
       assert.notEqual(err.name, "TimeoutError");
-      assert.match(err.message, /in tempo|timeout/i);
+      assert.match(err.message, /in time|timeout/i);
       return true;
     },
   );
 });
 
-test("pollOperation propaga subito un errore HTTP vero (403) anche durante il polling, senza ritentare", async () => {
-  let chiamate = 0;
+test("pollOperation propagates a real HTTP error (403) immediately, even while polling, without retrying", async () => {
+  let calls = 0;
   const fetchImpl = async () => {
-    chiamate += 1;
+    calls += 1;
     return jsonResponse({ error: "no" }, { ok: false, status: 403 });
   };
   await assert.rejects(
@@ -330,12 +330,12 @@ test("pollOperation propaga subito un errore HTTP vero (403) anche durante il po
         timeoutMs: 1000,
         now: () => 0,
       }),
-    /pagamento/,
+    /billing/,
   );
-  assert.equal(chiamate, 1);
+  assert.equal(calls, 1);
 });
 
-test("downloadVideo usa un timeout più ampio, ma converte comunque l'abort in un VeoError", async () => {
+test("downloadVideo uses a wider timeout, but still converts the abort into a VeoError", async () => {
   const fetchImpl = async () => {
     const err = new Error("aborted");
     err.name = "AbortError";
@@ -347,12 +347,11 @@ test("downloadVideo usa un timeout più ampio, ma converte comunque l'abort in u
   );
 });
 
-// Il segnale di timeout resta armato oltre la ricezione degli header: uno
-// stream che va in timeout mentre lo si legge (non mentre si aspetta la
-// risposta) deve diventare lo stesso VeoError italiano, non un
-// TimeoutError/AbortError grezzo di undici che finirebbe, non tradotto,
-// dentro clip.error e poi nell'interfaccia.
-test("downloadVideo converte in VeoError anche un timeout durante la lettura del corpo, non solo durante l'attesa degli header", async () => {
+// The timeout signal stays armed past the arrival of the headers: a stream that
+// times out while being read (not while waiting for the response) has to become
+// the same VeoError, not a raw undici TimeoutError/AbortError that would end up
+// untranslated inside clip.error and then in the interface.
+test("downloadVideo converts a timeout during the body read into a VeoError too, not only while waiting for the headers", async () => {
   const fetchImpl = async () => ({
     ok: true,
     status: 200,
@@ -366,15 +365,15 @@ test("downloadVideo converte in VeoError anche un timeout durante la lettura del
   await assert.rejects(
     () => downloadVideo({ apiKey: "K", uri: "https://x/v.mp4", fetchImpl, requestTimeoutMs: 10 }),
     (err) => {
-      assert.ok(err instanceof VeoError, "deve restare un VeoError, non un TimeoutError grezzo");
+      assert.ok(err instanceof VeoError, "it must stay a VeoError, not a raw TimeoutError");
       assert.notEqual(err.name, "TimeoutError");
-      assert.match(err.message, /risposto|secondi/i);
+      assert.match(err.message, /answer|seconds/i);
       return true;
     },
   );
 });
 
-test("pollOperation converte in VeoError anche un timeout durante la lettura del corpo della risposta di polling", async () => {
+test("pollOperation converts a timeout during the read of the polling response body into a VeoError too", async () => {
   let t = 0;
   const fetchImpl = async () => ({
     ok: true,

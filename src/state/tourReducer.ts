@@ -3,10 +3,10 @@ import type { Clip, TourJob, TourStatus } from "../types";
 export interface TourState {
   tourId: string | null;
   clips: Clip[];
-  /** clip in riproduzione */
+  /** clip currently playing */
   index: number;
   status: TourStatus | "idle";
-  /** il job non esiste più lato server: nessuna clip arriverà mai più */
+  /** the job no longer exists server-side: no clip will ever arrive again */
   gone: boolean;
   speed: number;
 }
@@ -48,11 +48,11 @@ export function tourReducer(state: TourState, action: TourAction): TourState {
       return { ...state, gone: true };
 
     case "clip-broken": {
-      // la clip risulta pronta al server ma il suo buffer è uscito dalla memoria:
-      // il <video> non carica e onEnded non scatterà mai, quindi lo diciamo
+      // the server says the clip is ready but its buffer left the memory: the
+      // <video> does not load and onEnded will never fire, so we say it out loud
       const clips = state.clips.map((clip, i) =>
         i === state.index
-          ? { ...clip, status: "error" as const, error: "la clip non è più in memoria del server" }
+          ? { ...clip, status: "error" as const, error: "the clip is no longer in the server's memory" }
           : clip,
       );
       return { ...state, clips };
@@ -75,8 +75,8 @@ export type PlaybackView =
   | { kind: "ended" };
 
 const GONE_MESSAGE =
-  "Il video non è più disponibile: il server potrebbe essere ripartito. " +
-  "Chiudi e premi di nuovo Video: le clip ancora in memoria verranno riusate.";
+  "The video is no longer available: the server may have restarted. " +
+  "Close and press Video again: the clips still in memory will be reused.";
 
 export function playbackView(state: TourState): PlaybackView {
   if (state.clips.length > 0 && state.index >= state.clips.length) {
@@ -85,22 +85,22 @@ export function playbackView(state: TourState): PlaybackView {
 
   const clip = state.clips[state.index];
   if (!clip) {
-    return { kind: "waiting", message: state.gone ? GONE_MESSAGE : "Preparo il percorso…" };
+    return { kind: "waiting", message: state.gone ? GONE_MESSAGE : "Preparing the chain…" };
   }
 
   if (clip.status === "error") {
     return {
       kind: "waiting",
-      message: `Generazione interrotta: ${clip.error ?? "errore sconosciuto"}`,
+      message: `Generation stopped: ${clip.error ?? "unknown error"}`,
     };
   }
 
   if (clip.status !== "ready" || !clip.url) {
-    // se il tour è sparito, l'attesa non finirà mai: dirlo è più utile che filare
+    // if the tour is gone, the wait will never end: saying so beats spinning
     if (state.gone) return { kind: "waiting", message: GONE_MESSAGE };
     return {
       kind: "waiting",
-      message: `Genero la clip ${state.index + 1} di ${state.clips.length}…`,
+      message: `Generating clip ${state.index + 1} of ${state.clips.length}…`,
     };
   }
 

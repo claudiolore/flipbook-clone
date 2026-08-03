@@ -13,7 +13,7 @@
   list-style: none;
 }
 
-/* la hairline che unisce le miniature: il dorso del libro */
+/* the hairline joining the thumbnails: the spine of the book */
 .item + .item {
   position: relative;
 }
@@ -50,7 +50,7 @@
   color: var(--color-ink-soft);
   border-left: 2px solid transparent;
   padding-left: var(--space-2xs);
-  /* solo transform/opacity si animano: lo scambio di colore è istantaneo */
+  /* only transform/opacity animate: the colour swap is instant */
 }
 
 .link[data-active="on"] .number {
@@ -58,8 +58,8 @@
   color: var(--color-accent);
 }
 
-/* la velatura sta sulla miniatura e non sull'intero bottone: applicata al
-   bottone smorzava anche il numero, che scendeva a 3.29:1 su carta */
+/* the veil sits on the thumbnail and not on the whole button: applied to the
+   button it also dimmed the number, which dropped to 3.29:1 on paper */
 .thumb {
   display: block;
   width: 100%;

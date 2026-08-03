@@ -1,11 +1,11 @@
 import styles from "./EmptyState.module.css";
 
-export const SEEDS = ["l'antica Roma", "dentro un orologio meccanico", "la Via della Seta"];
+export const SEEDS = ["ancient Rome", "inside a mechanical watch", "the Silk Road"];
 
 const STEPS = [
-  "Scrivi un tema, oppure carica una foto.",
-  "Clicca un punto della pagina: l'AI ci scava dentro.",
-  "Trasforma il percorso in un video.",
+  "Type a topic, or upload a photo.",
+  "Click a point on the page: the AI digs into it.",
+  "Turn the chain into a video.",
 ];
 
 interface Props {
@@ -16,10 +16,10 @@ export function EmptyState({ onSeedPicked }: Props) {
   return (
     <section className={styles.empty}>
       <h1 className={styles.statement}>
-        Un libro che si apre dove punti il dito.
+        A book that opens wherever you point.
       </h1>
       <p className={styles.lede}>
-        Ogni pagina è disegnata al momento. Il punto che scegli diventa la pagina dopo.
+        Every page is drawn on the spot. The point you pick becomes the next page.
       </p>
 
       <div className={styles.seeds}>

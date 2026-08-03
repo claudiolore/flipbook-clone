@@ -15,14 +15,14 @@ import { TopBar } from "./components/TopBar";
 import { TourOverlay } from "./components/TourOverlay";
 import type { VideoConfig } from "./types";
 
-/** Tour in attesa di conferma: gli id sono già congelati alla catena mostrata. */
+/** Tour waiting for confirmation: the ids are already frozen to the shown chain. */
 interface PendingTour {
   pageIds: string[];
-  rigaPrezzo: string;
+  priceLine: string;
 }
 
-const DEFAULT_PLACEHOLDER = "Digita un tema, es. “l'antica Roma”…";
-const PHOTO_PLACEHOLDER = "cosa vuoi sapere di questa foto? (opzionale)";
+const DEFAULT_PLACEHOLDER = "Type a topic, e.g. “ancient Rome”…";
+const PHOTO_PLACEHOLDER = "what do you want to know about this photo? (optional)";
 
 export function App() {
   const [state, dispatch] = useReducer(bookReducer, initialBookState);
@@ -44,14 +44,14 @@ export function App() {
       const message =
         error instanceof PhotoInputError
           ? error.message
-          : "Non riesco a leggere questa immagine. Provane un'altra.";
+          : "I cannot read this image. Try another one.";
       dispatch({ type: "generation-failed", message });
     }
   }
 
   async function generateFirst() {
     const trimmed = query.trim();
-    dispatch({ type: "generation-started", message: "Sto disegnando la prima pagina…" });
+    dispatch({ type: "generation-started", message: "Drawing the first page…" });
     try {
       const created = await createPage({
         ...(trimmed ? { query: trimmed } : {}),
@@ -63,23 +63,23 @@ export function App() {
           : {}),
       });
       dispatch({ type: "first-page-loaded", page: created });
-      // svuota il campo solo in caso di successo: altrimenti un Invio
-      // rimasto lì per sbaglio rigenererebbe la stessa pagina, cancellando
-      // la catena scavata finora e spendendo un'altra chiamata a pagamento
+      // clear the field only on success: otherwise an Enter left there by
+      // mistake would regenerate the same page, wiping the chain dug so far
+      // and spending another paid call
       setQuery("");
     } catch (error) {
-      dispatch({ type: "generation-failed", message: failureMessage(error, "Prova a rigenerare o cambia argomento.") });
+      dispatch({ type: "generation-failed", message: failureMessage(error, "Try regenerating or change the topic.") });
     }
   }
 
   async function dig(point: { x: number; y: number }) {
     if (!page) return;
-    dispatch({ type: "generation-started", message: "Sto scavando più a fondo…" });
+    dispatch({ type: "generation-started", message: "Digging deeper…" });
     try {
       const created = await createPage({ parentId: page.id, parentClick: point });
       dispatch({ type: "child-page-loaded", page: created });
     } catch (error) {
-      dispatch({ type: "generation-failed", message: failureMessage(error, "Prova a cliccare altrove.") });
+      dispatch({ type: "generation-failed", message: failureMessage(error, "Try clicking somewhere else.") });
     }
   }
 
@@ -87,22 +87,22 @@ export function App() {
     const pageIds = chainUpTo(state);
     if (pageIds.length < 2 || tourStarting) return;
 
-    // doppio click qui manderebbe due POST, cioè due addebiti
+    // a double click here would send two POSTs, meaning two charges
     setTourStarting(true);
     try {
       videoConfig.current ??= await fetchVideoConfig();
       const cfg = videoConfig.current;
-      const transizioni = pageIds.length - 1;
-      const paroleTransizioni = transizioni === 1 ? "transizione" : "transizioni";
-      const rigaPrezzo =
+      const transitions = pageIds.length - 1;
+      const transitionWord = transitions === 1 ? "transition" : "transitions";
+      const priceLine =
         cfg.costPerSecondUsd == null
-          ? `Prezzo sconosciuto: il modello "${cfg.model}" non è nel listino.`
-          : `${transizioni} ${paroleTransizioni} × ${cfg.durationSeconds}s ≈ $${(
-              transizioni * cfg.durationSeconds * cfg.costPerSecondUsd
+          ? `Unknown price: the model "${cfg.model}" is not in the price list.`
+          : `${transitions} ${transitionWord} × ${cfg.durationSeconds}s ≈ $${(
+              transitions * cfg.durationSeconds * cfg.costPerSecondUsd
             ).toFixed(2)}`;
-      // la conferma vive nella modale: tourStarting resta acceso finché non
-      // risponde, così il bottone Video non manda un secondo POST nel frattempo
-      setPendingTour({ pageIds, rigaPrezzo });
+      // the confirmation lives in the dialog: tourStarting stays on until the
+      // user answers, so the Video button cannot send a second POST meanwhile
+      setPendingTour({ pageIds, priceLine });
     } catch (error) {
       tourFailed(error);
       setTourStarting(false);
@@ -128,8 +128,8 @@ export function App() {
   }
 
   function tourFailed(error: unknown) {
-    const detail = error instanceof Error ? error.message : "errore sconosciuto";
-    dispatch({ type: "generation-failed", message: `Video non avviato: ${detail}` });
+    const detail = error instanceof Error ? error.message : "unknown error";
+    dispatch({ type: "generation-failed", message: `Video not started: ${detail}` });
   }
 
   useEffect(() => {
@@ -137,7 +137,7 @@ export function App() {
       if (state.loading) return;
       const item = [...(event.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"));
       if (!item) return;
-      // incollare del testo continua a finire nel campo di ricerca come al solito
+      // pasting text keeps landing in the search field as usual
       event.preventDefault();
       const file = item.getAsFile();
       if (file) void acceptPhoto(file);
@@ -204,11 +204,11 @@ export function App() {
       />
       {pendingTour ? (
         <ConfirmDialog
-          title="Genero il video?"
-          message={pendingTour.rigaPrezzo}
-          hint="Le clip già generate non si pagano di nuovo."
-          // non "Genera" secco: il bottone della barra si chiama già così
-          confirmLabel="Genera il video"
+          title="Generate the video?"
+          message={pendingTour.priceLine}
+          hint="Clips already generated are not paid for again."
+          // not a bare "Generate": the bar button is already called that
+          confirmLabel="Generate the video"
           onConfirm={confirmTour}
           onCancel={cancelTour}
         />
@@ -228,11 +228,11 @@ export function App() {
 
 function failureMessage(error: unknown, hint: string): string {
   if (error instanceof ApiError && error.status === 410) {
-    // il messaggio del server è già completo e dice già cosa fare: non ripeterlo
+    // the server message is already complete and already says what to do: do not repeat it
     return error.message;
   }
-  const rawDetail = error instanceof Error ? error.message : "errore sconosciuto";
-  // niente punto finale doppio quando il messaggio d'errore ne ha già uno
+  const rawDetail = error instanceof Error ? error.message : "unknown error";
+  // no double full stop when the error message already ends with one
   const detail = rawDetail.endsWith(".") ? rawDetail.slice(0, -1) : rawDetail;
-  return `Generazione fallita: ${detail}. ${hint}`;
+  return `Generation failed: ${detail}. ${hint}`;
 }

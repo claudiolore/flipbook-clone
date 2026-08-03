@@ -24,7 +24,7 @@ export function TopBar({ current, total, tourEnabled, resetEnabled, onTour, onRe
           <PlayIcon /> Video
         </button>
         <button type="button" className={styles.action} onClick={onReset} disabled={!resetEnabled}>
-          Ricomincia
+          Start over
         </button>
       </div>
     </div>

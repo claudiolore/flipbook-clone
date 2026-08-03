@@ -27,8 +27,8 @@
   height: 100%;
   object-fit: contain;
   cursor: crosshair;
-  /* "page-in" è definito in global.css: global(...) evita che questo Module
-     lo rinomini come se fosse un @keyframes locale */
+  /* "page-in" is defined in global.css: global(...) keeps this Module from
+     renaming it as if it were a local @keyframes */
   animation: global(page-in) var(--dur-base) var(--ease-out);
 }
 
@@ -40,15 +40,15 @@
   border: var(--rule-hairline) solid var(--color-accent);
   border-radius: 50%;
   pointer-events: none;
-  /* "ripple" è definito in global.css: global(...) evita che questo Module
-     lo rinomini come se fosse un @keyframes locale */
+  /* "ripple" is defined in global.css: global(...) keeps this Module from
+     renaming it as if it were a local @keyframes */
   animation: global(ripple) 650ms var(--ease-out) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ripple {
-    /* niente scala: un anello che si espande in fretta è proprio il
-       trigger vestibolare che prefers-reduced-motion vuole evitare */
+    /* no scale: a ring expanding fast is exactly the vestibular trigger
+       prefers-reduced-motion wants to avoid */
     animation: global(ripple-quiet) 150ms var(--ease-out) forwards;
   }
 }
@@ -83,11 +83,11 @@
   inset: 0;
   background: var(--color-accent);
   transform-origin: left;
-  /* "sweep" è definito in global.css: global(...) evita che questo Module
-     lo rinomini come se fosse un @keyframes locale.
-     Sotto prefers-reduced-motion la regola globale forza durata a 150ms e
-     una sola iterazione senza fill-mode: l'animazione si ferma a scaleX(1),
-     cioè una riga piena e statica. Voluto: è un indicatore fermo, non un
-     comportamento accidentale. */
+  /* "sweep" is defined in global.css: global(...) keeps this Module from
+     renaming it as if it were a local @keyframes.
+     Under prefers-reduced-motion the global rule forces a 150ms duration and
+     a single iteration without fill-mode: the animation stops at scaleX(1),
+     that is a full, static line. Intended: it is a still indicator, not
+     accidental behaviour. */
   animation: global(sweep) 1.4s var(--ease-in-out) infinite;
 }

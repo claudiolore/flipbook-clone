@@ -19,17 +19,17 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(url, init);
   } catch {
-    throw new ApiError("Il server non risponde.", 0);
+    throw new ApiError("The server is not responding.", 0);
   }
 
-  // res.ok si controlla PRIMA di leggere il corpo: un 502 di un proxy arriva
-  // come HTML e res.json() lancerebbe, mascherando il vero codice di stato
+  // res.ok is checked BEFORE reading the body: a proxy's 502 arrives as HTML
+  // and res.json() would throw, masking the real status code
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     const message =
       body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string"
         ? (body as { error: string }).error
-        : `Errore ${res.status}`;
+        : `Error ${res.status}`;
     throw new ApiError(message, res.status);
   }
 

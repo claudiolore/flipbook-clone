@@ -4,11 +4,11 @@
  * pre-emit critique: P5 H4 E4 S5 R5 V5
  * slop test: contrast: pass (40–41) · slop: pass (42–45) · honest: pass (46)
  * chrome: pass (47) · tokens: pass (48) · responsive: pass (49) · icons: pass (30)
- * mobile: pass nel codice (34, 49, 50–57); resa a 320/375/414/768 px non ancora
- * verificata in un browser — vedi browser-checklist.md
+ * mobile: pass in the code (34, 49, 50–57); rendering at 320/375/414/768 px not
+ * yet verified in a real browser
  */
 :root {
-  /* Colore — OKLCH derivata dalla palette carta/acquerello originale */
+  /* Colour — OKLCH derived from the original paper/watercolour palette */
   --color-paper: oklch(93.7% 0.028 91);
   --color-paper-2: oklch(90.2% 0.038 90);
   --color-paper-3: oklch(96.5% 0.018 92);
@@ -17,17 +17,17 @@
   --color-rule: oklch(83% 0.048 92);
   --color-accent: oklch(52.9% 0.113 39);
   --color-accent-soft: oklch(52.9% 0.113 39 / 0.12);
-  /* inchiostro obbligatorio quando l'accento riempie una superficie con testo:
-     paper-3 su accent misura 5.04:1 (APCA Lc 75) */
+  /* mandatory ink when the accent fills a surface carrying text:
+     paper-3 on accent measures 5.04:1 (APCA Lc 75) */
   --color-accent-ink: var(--color-paper-3);
   --color-ink-deep: oklch(16% 0.008 76);
   --color-paper-on-deep: oklch(88% 0.02 90);
-  /* l'accento normale su ink-deep resta a 3.49:1 (Lc 24): sulle superfici scure
-     serve la variante chiara, che misura 9.36:1 (Lc 62) */
+  /* the plain accent on ink-deep sits at 3.49:1 (Lc 24): dark surfaces need the
+     light variant, which measures 9.36:1 (Lc 62) */
   --color-accent-on-deep: oklch(78% 0.105 39);
   --color-focus: oklch(52.9% 0.113 39);
 
-  /* Tipografia */
+  /* Typography */
   --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
   --font-body: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -41,7 +41,7 @@
   --text-display-s: 2.75rem;
   --text-display: 3.75rem;
 
-  /* Spazio — scala 4pt */
+  /* Space — 4pt scale */
   --space-2xs: 4px;
   --space-xs: 8px;
   --space-sm: 12px;
@@ -51,21 +51,21 @@
   --space-2xl: 48px;
   --space-3xl: 96px;
 
-  /* Righe e raggi */
+  /* Rules and radii */
   --rule-hairline: 1px;
   --radius-sm: 2px;
   --radius-md: 4px;
 
-  /* Movimento */
+  /* Motion */
   --dur-fast: 140ms;
   --dur-base: 240ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Misure del guscio */
+  /* Shell measurements */
   --rail-width: 132px;
   --bar-height: 64px;
-  /* altezza condivisa dei controlli di un form: pavimento di 44px per il tocco */
+  /* shared height of a form's controls: a 44px floor for touch */
   --control-height: 44px;
 }

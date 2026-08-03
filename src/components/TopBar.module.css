@@ -20,8 +20,8 @@
   color: var(--color-ink);
 }
 
-/* la barra resta più leggera delle cifre, ma --color-rule su carta misurava
-   1.40:1: per un glifo che porta informazione serve almeno 4.5:1 */
+/* the slash stays lighter than the digits, but --color-rule on paper measured
+   1.40:1: a glyph carrying information needs at least 4.5:1 */
 .slash {
   color: var(--color-ink-soft);
 }
@@ -43,8 +43,8 @@
   background: var(--color-paper-3);
   font-size: var(--text-sm);
   font-weight: 500;
-  /* icona e testo hanno altezze diverse: senza line-height: 1 l'interlinea
-     ereditata da html allunga il bottone e sfalsa la riga */
+  /* icon and text have different heights: without line-height: 1 the leading
+     inherited from html stretches the button and skews the row */
   line-height: 1;
   cursor: pointer;
   transition: opacity var(--dur-fast) var(--ease-out);

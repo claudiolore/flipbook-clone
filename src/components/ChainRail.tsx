@@ -10,7 +10,7 @@ interface Props {
 
 export function ChainRail({ pages, currentIndex, disabled, onSelect }: Props) {
   return (
-    <nav className={styles.rail} aria-label="Percorso delle pagine">
+    <nav className={styles.rail} aria-label="Chain of pages">
       <ol className={styles.list}>
         {pages.map((page, index) => {
           const active = index === currentIndex;
@@ -34,7 +34,7 @@ export function ChainRail({ pages, currentIndex, disabled, onSelect }: Props) {
       <p className={styles.colophon}>
         Infinite Book · Gemini + Veo ·{" "}
         <a className={styles.repo} href="https://github.com/claudiolore/INFINITE-BOOK">
-          codice
+          source
         </a>
       </p>
     </nav>

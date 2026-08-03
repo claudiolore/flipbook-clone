@@ -13,7 +13,7 @@ const page = (id: string, parentId: string | null = null): Page => ({
   imageUrl: `/api/asset/${id}`,
   parentId,
   parentClick: parentId ? { x: 0.5, y: 0.5 } : null,
-  initialQuery: parentId ? null : "roma",
+  initialQuery: parentId ? null : "rome",
   style: "illustration",
   sourcePhoto: null,
   width: 1280,
@@ -25,16 +25,16 @@ function withPages(ids: string[], currentIndex = ids.length - 1): BookState {
 }
 
 describe("bookReducer", () => {
-  it("generation-started mette il messaggio e pulisce l'errore precedente", () => {
+  it("generation-started sets the message and clears the previous error", () => {
     const state = bookReducer(
-      { ...initialBookState, error: "vecchio errore" },
-      { type: "generation-started", message: "Sto disegnando…" },
+      { ...initialBookState, error: "old error" },
+      { type: "generation-started", message: "Drawing…" },
     );
-    expect(state.loading).toBe("Sto disegnando…");
+    expect(state.loading).toBe("Drawing…");
     expect(state.error).toBeNull();
   });
 
-  it("una prima pagina azzera la cronologia precedente", () => {
+  it("a first page wipes the previous history", () => {
     const state = bookReducer(withPages(["a", "b", "c"]), {
       type: "first-page-loaded",
       page: page("z"),
@@ -44,7 +44,7 @@ describe("bookReducer", () => {
     expect(state.loading).toBeNull();
   });
 
-  it("una pagina figlia si accoda in fondo quando siamo sull'ultima", () => {
+  it("a child page is appended at the end when we are on the last one", () => {
     const state = bookReducer(withPages(["a", "b"]), {
       type: "child-page-loaded",
       page: page("c", "b"),
@@ -53,7 +53,7 @@ describe("bookReducer", () => {
     expect(state.currentIndex).toBe(2);
   });
 
-  it("scavare da una pagina non terminale taglia il futuro", () => {
+  it("digging from a non-terminal page cuts the future away", () => {
     const state = bookReducer(withPages(["a", "b", "c", "d"], 1), {
       type: "child-page-loaded",
       page: page("x", "b"),
@@ -62,38 +62,38 @@ describe("bookReducer", () => {
     expect(state.currentIndex).toBe(2);
   });
 
-  it("generation-failed conserva lo stato e mostra l'errore", () => {
+  it("generation-failed keeps the state and shows the error", () => {
     const draft = { dataBase64: "AAA", mimeType: "image/jpeg", name: "f.jpg", previewUrl: "data:" };
     const before = { ...withPages(["a", "b"]), photo: draft, photoAsIs: true };
     const state = bookReducer(
-      { ...before, loading: "Sto scavando…" },
-      { type: "generation-failed", message: "Gemini ha detto no." },
+      { ...before, loading: "Digging…" },
+      { type: "generation-failed", message: "Gemini said no." },
     );
     expect(state.pages).toEqual(before.pages);
     expect(state.currentIndex).toBe(before.currentIndex);
     expect(state.loading).toBeNull();
-    expect(state.error).toBe("Gemini ha detto no.");
-    // la foto sopravvive: si ritenta senza ricaricarla
+    expect(state.error).toBe("Gemini said no.");
+    // the photo survives: you retry without uploading it again
     expect(state.photo).toBe(draft);
     expect(state.photoAsIs).toBe(true);
   });
 
-  it("error-dismissed spegne l'errore e non tocca il resto", () => {
-    const before = { ...withPages(["a", "b"]), error: "Gemini ha detto no." };
+  it("error-dismissed turns the error off and leaves the rest alone", () => {
+    const before = { ...withPages(["a", "b"]), error: "Gemini said no." };
     const state = bookReducer(before, { type: "error-dismissed" });
     expect(state.error).toBeNull();
     expect(state.pages).toEqual(before.pages);
     expect(state.currentIndex).toBe(before.currentIndex);
   });
 
-  it("navigate accetta solo indici dentro i limiti", () => {
+  it("navigate accepts only indices within the bounds", () => {
     const before = withPages(["a", "b", "c"]);
     expect(bookReducer(before, { type: "navigate", index: 0 }).currentIndex).toBe(0);
     expect(bookReducer(before, { type: "navigate", index: 9 }).currentIndex).toBe(2);
     expect(bookReducer(before, { type: "navigate", index: -3 }).currentIndex).toBe(2);
   });
 
-  it("la foto porta con sé lo switch 'così com'è', che si azzera al reset della foto", () => {
+  it("the photo carries the 'as is' switch, which resets when the photo is cleared", () => {
     const draft = { dataBase64: "AAA", mimeType: "image/jpeg", name: "f.jpg", previewUrl: "data:" };
     let state = bookReducer(initialBookState, { type: "photo-selected", photo: draft });
     state = bookReducer(state, { type: "photo-as-is-toggled", value: true });
@@ -103,20 +103,20 @@ describe("bookReducer", () => {
     expect(state.photoAsIs).toBe(false);
   });
 
-  it("reset riporta allo stato iniziale", () => {
+  it("reset goes back to the initial state", () => {
     expect(bookReducer(withPages(["a", "b"]), { type: "reset" })).toEqual(initialBookState);
   });
 });
 
-describe("selettori", () => {
-  it("il tour vuole almeno due pagine e nessuna generazione in corso", () => {
+describe("selectors", () => {
+  it("the tour wants at least two pages and no generation in flight", () => {
     expect(canStartTour(initialBookState)).toBe(false);
     expect(canStartTour(withPages(["a"]))).toBe(false);
     expect(canStartTour(withPages(["a", "b"]))).toBe(true);
     expect(canStartTour({ ...withPages(["a", "b"]), loading: "…" })).toBe(false);
   });
 
-  it("il tour usa la catena fino alla pagina corrente, non oltre", () => {
+  it("the tour uses the chain up to the current page, not past it", () => {
     expect(chainUpTo(withPages(["a", "b", "c"], 1))).toEqual(["a", "b"]);
   });
 });

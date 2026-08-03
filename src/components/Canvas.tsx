@@ -59,7 +59,7 @@ export function Canvas({ page, loading, empty, onDig, onPhotoDropped }: Props) {
             key={page.id}
             className={styles.page}
             src={page.imageUrl}
-            alt="Pagina generata. Clicca un punto per scavarci dentro."
+            alt="Generated page. Click a point to dig into it."
             onClick={handleClick}
           />
           {ripples.map((ripple) => (

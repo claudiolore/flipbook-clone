@@ -26,16 +26,16 @@ const DIST_DIR = path.join(__dirname, "dist");
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
 const VEO_MODEL = process.env.VEO_MODEL || "veo-3.1-lite-generate-preview";
-// Veo accetta 4, 6 o 8 secondi, ma non quando la richiesta porta anche il
-// fotogramma finale: lì l'unica durata valida è 8. Ogni clip del video è
-// una transizione fra due fotogrammi, quindi 8 è l'unica scelta possibile.
+// Veo accepts 4, 6 or 8 seconds, but not when the request also carries the
+// last frame: there the only valid duration is 8. Every clip of the video is a
+// transition between two frames, so 8 is the only possible choice.
 function resolveVeoDuration(rawValue) {
   if (rawValue === undefined || rawValue === "") return LAST_FRAME_DURATION_SECONDS;
   const n = Number(rawValue);
   if (n === LAST_FRAME_DURATION_SECONDS) return n;
   console.warn(
-    `⚠️  VEO_DURATION_SECONDS="${rawValue}" non valida: con primo e ultimo fotogramma ` +
-      `Veo accetta solo ${LAST_FRAME_DURATION_SECONDS} secondi, uso quella.`,
+    `⚠️  VEO_DURATION_SECONDS="${rawValue}" is not valid: with a first and last frame ` +
+      `Veo only accepts ${LAST_FRAME_DURATION_SECONDS} seconds, using that.`,
   );
   return LAST_FRAME_DURATION_SECONDS;
 }
@@ -44,18 +44,18 @@ const VEO_RESOLUTION = process.env.VEO_RESOLUTION || "720p";
 const PORT = process.env.PORT || 3000;
 
 if (!GEMINI_API_KEY) {
-  console.error("\n⚠️  Manca GEMINI_API_KEY. Copia .env.example in .env e inserisci la tua chiave.\n");
+  console.error("\n⚠️  GEMINI_API_KEY is missing. Copy .env.example to .env and paste your key.\n");
 }
 
 const MEMORY_CAP_MB = Number(process.env.MEMORY_CAP_MB) || 512;
 const MAX_PAGES_META = 5000;
 
-// Immagini e clip vivono qui e solo qui: un riavvio le perde, per scelta.
+// Images and clips live here and only here: a restart loses them, by design.
 const assets = new MemoryStore({ capBytes: MEMORY_CAP_MB * 1024 * 1024 });
 
-// validateChain() legge i metadati con la sintassi pagesMeta[id], quindi
-// l'oggetto resta un oggetto; l'ordine di inserimento lo teniamo a parte per
-// poter buttare i più vecchi quando si supera il tetto.
+// validateChain() reads the metadata with the pagesMeta[id] syntax, so the
+// object stays an object; the insertion order is kept apart so we can drop the
+// oldest entries once the cap is passed.
 const pagesMeta = Object.create(null);
 const metaOrder = [];
 function rememberPage(id, meta) {
@@ -76,11 +76,11 @@ async function imageDimensions(buffer) {
   return { width: meta.width, height: meta.height };
 }
 
-// Un asset che serviva ancora ma è uscito dalla memoria non è un errore
-// generico: il client deve poter dire all'utente cos'è successo.
+// An asset that was still needed but left the store is not a generic error:
+// the client has to be able to tell the user what happened.
 class AssetGoneError extends Error {
   constructor(id) {
-    super("Una pagina del percorso è uscita dalla memoria del server.");
+    super("A page of the chain has left the server's memory.");
     this.name = "AssetGoneError";
     this.id = id;
   }
@@ -160,7 +160,7 @@ async function callGeminiImage({ promptText, referenceImageBase64 }) {
     const inline = part.inlineData || part.inline_data;
     if (inline?.data) return Buffer.from(inline.data, "base64");
   }
-  throw new Error("Nessuna immagine nella risposta di Gemini.");
+  throw new Error("No image in Gemini's response.");
 }
 
 // --- Serialize generation requests (one at a time) ---
@@ -171,8 +171,8 @@ function serialize(fn) {
   return run;
 }
 
-// --- Serializza i video separatamente dalle pagine: Veo e Gemini hanno quote
-// diverse, e una clip che ci mette minuti non deve tenere in ostaggio /api/page ---
+// --- Serialize videos separately from pages: Veo and Gemini have different
+// quotas, and a clip taking minutes must not hold /api/page hostage ---
 let videoTail = Promise.resolve();
 function serializeVideo(fn) {
   const run = videoTail.then(fn, fn);
@@ -180,10 +180,10 @@ function serializeVideo(fn) {
   return run;
 }
 
-// --- Video del percorso: un job per catena, una clip alla volta ---
+// --- Video of the chain: one job per chain, one clip at a time ---
 const tours = new Map();
-// Clip con la stessa chiave (fromId/toId/model/durata) in corso di generazione:
-// due tour diversi che condividono una transizione non devono pagarla due volte.
+// Clips with the same key (fromId/toId/model/duration) currently generating:
+// two different tours sharing a transition must not pay for it twice.
 const clipsInFlight = new Map();
 
 async function generateClip(clip) {
@@ -195,12 +195,12 @@ async function generateClip(clip) {
     resolution: VEO_RESOLUTION,
   });
 
-  // già generata in questa sessione: nessuna chiamata, nessun costo
+  // already generated in this session: no call, no cost
   if (assets.has(id)) {
     return assetUrl(id);
   }
 
-  // già in generazione (magari per un altro tour): agganciati alla stessa promise
+  // already generating (maybe for another tour): hook onto the same promise
   const inFlight = clipsInFlight.get(id);
   if (inFlight) {
     return inFlight;
@@ -226,7 +226,7 @@ async function generateClip(clip) {
     assets.put(id, { buffer: video, contentType: "video/mp4" });
     return assetUrl(id);
   }).finally(() => {
-    // sia in caso di successo che di fallimento: una clip fallita deve poter essere ritentata
+    // on success as well as on failure: a failed clip must be retryable
     clipsInFlight.delete(id);
   });
 
@@ -241,17 +241,17 @@ app.use(express.json({ limit: "12mb" }));
 app.get("/api/asset/:id", (req, res) => {
   const id = req.params.id;
   if (!isPageId(id)) {
-    return res.status(400).json({ error: "identificativo non valido" });
+    return res.status(400).json({ error: "invalid identifier" });
   }
   const entry = assets.get(id);
   if (!entry) {
     if (assets.wasEvicted(id)) {
-      return res.status(410).json({ error: "asset non più in memoria" });
+      return res.status(410).json({ error: "asset no longer in memory" });
     }
-    return res.status(404).json({ error: "asset non trovato" });
+    return res.status(404).json({ error: "asset not found" });
   }
   res.setHeader("Content-Type", entry.contentType);
-  // gli id sono content-addressed: a parità di id il contenuto non cambia mai
+  // ids are content-addressed: for a given id the content never changes
   res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
   return res.end(entry.buffer);
 });
@@ -267,7 +267,7 @@ app.post("/api/page", async (req, res) => {
     if (hasQuery || hasPhoto) {
       const q = hasQuery ? query.trim() : "";
       if (hasQuery && q.length > 300) {
-        return res.status(400).json({ error: "query deve avere 1-300 caratteri" });
+        return res.status(400).json({ error: "query must be 1-300 characters" });
       }
 
       const mode = resolveMode({ hasPhoto, hasQuery, photoAsIs: !!photoAsIs });
@@ -285,7 +285,7 @@ app.post("/api/page", async (req, res) => {
 
       if (!assets.has(id)) {
         if (mode === MODES.PHOTO_AS_IS) {
-          // nessuna chiamata a Gemini: la foto normalizzata è già la pagina 1
+          // no call to Gemini: the normalised photo already is page 1
           assets.put(id, { buffer: normalized.buffer, contentType: "image/png" });
         } else {
           await serialize(async () => {
@@ -326,23 +326,23 @@ app.post("/api/page", async (req, res) => {
     // --- Child page ---
     if (typeof parentId === "string" && parentClick && typeof parentClick.x === "number" && typeof parentClick.y === "number") {
       if (!isPageId(parentId)) {
-        return res.status(400).json({ error: "parentId non valido" });
+        return res.status(400).json({ error: "invalid parentId" });
       }
       const { x, y } = parentClick;
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
-        return res.status(400).json({ error: "coordinate fuori range" });
+        return res.status(400).json({ error: "coordinates out of range" });
       }
       const parentEntry = assets.get(parentId);
       if (!parentEntry) {
         const gone = assets.wasEvicted(parentId);
         return res.status(gone ? 410 : 404).json({
           error: gone
-            ? "La pagina di partenza è uscita dalla memoria: ricomincia da un nuovo tema."
-            : "pagina padre non trovata",
+            ? "The starting page has left the memory: start again from a new topic."
+            : "parent page not found",
         });
       }
 
-      // lo stile si eredita dal padre: mai preso dal client
+      // the style is inherited from the parent: never taken from the client
       const parentMeta = pagesMeta[parentId] || {};
       const style = parentMeta.style === "photo" ? "photo" : "illustration";
       const sourcePhoto = parentMeta.sourcePhoto || null;
@@ -385,7 +385,7 @@ app.post("/api/page", async (req, res) => {
       return res.json({ page });
     }
 
-    return res.status(400).json({ error: "corpo della richiesta non valido" });
+    return res.status(400).json({ error: "invalid request body" });
   } catch (err) {
     if (err instanceof AssetGoneError) {
       return res.status(410).json({ error: err.message });
@@ -394,7 +394,7 @@ app.post("/api/page", async (req, res) => {
       return res.status(400).json({ error: err.message });
     }
     console.error(err);
-    return res.status(500).json({ error: err.message || "errore di generazione" });
+    return res.status(500).json({ error: err.message || "generation error" });
   }
 });
 
@@ -423,7 +423,7 @@ app.post("/api/tour", async (req, res) => {
       tours.set(id, job);
     }
 
-    // un job già in corso non si tocca; uno finito male si riarma e riparte
+    // a running job is left alone; one that ended badly is rearmed and restarted
     if (job.status !== "running") {
       armJob(job);
       runJob(job, generateClip).catch((err) => console.error("tour", id, err));
@@ -435,33 +435,33 @@ app.post("/api/tour", async (req, res) => {
       return res.status(400).json({ error: err.message });
     }
     console.error(err);
-    return res.status(500).json({ error: err.message || "errore del video" });
+    return res.status(500).json({ error: err.message || "video error" });
   }
 });
 
 app.get("/api/tour/:tourId", (req, res) => {
   const id = req.params.tourId;
   if (!isPageId(id)) {
-    return res.status(400).json({ error: "tourId non valido" });
+    return res.status(400).json({ error: "invalid tourId" });
   }
   const job = tours.get(id);
   if (!job) {
-    return res.status(404).json({ error: "tour non trovato" });
+    return res.status(404).json({ error: "tour not found" });
   }
   return res.json(publicJob(job));
 });
 
 if (fssync.existsSync(DIST_DIR)) {
   app.use(express.static(DIST_DIR));
-  // qualsiasi rotta non-API restituisce l'index: l'app è una SPA
+  // any non-API route returns the index: the app is a SPA
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api/")) return next();
     return res.sendFile(path.join(DIST_DIR, "index.html"));
   });
 } else {
-  console.warn("\n⚠️  Manca dist/. Lancia `npm run build` (o `npm run dev` per lo sviluppo).\n");
+  console.warn("\n⚠️  dist/ is missing. Run `npm run build` (or `npm run dev` for development).\n");
 }
 
 app.listen(PORT, () => {
-  console.log(`\n📖 Infinite Book in ascolto su http://localhost:${PORT}\n`);
+  console.log(`\n📖 Infinite Book listening on http://localhost:${PORT}\n`);
 });

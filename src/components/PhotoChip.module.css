@@ -41,7 +41,7 @@
   border: var(--rule-hairline) solid var(--color-rule);
   border-radius: 999px;
   background: var(--color-paper-2);
-  /* solo transform/opacity si animano: lo scambio di sfondo è istantaneo */
+  /* only transform/opacity animate: the background swap is instant */
 }
 
 .knob {

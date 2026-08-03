@@ -2,72 +2,72 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { VERSION, normalize, hash, photoHash, firstPageId, childPageId, isPageId } from "../lib/ids.js";
 
-test("VERSION è v3", () => {
+test("VERSION is v3", () => {
   assert.equal(VERSION, "v3");
 });
 
-test("normalize collassa gli spazi e abbassa il case", () => {
-  assert.equal(normalize("  L'antica   ROMA "), "l'antica roma");
+test("normalize collapses whitespace and lowers the case", () => {
+  assert.equal(normalize("  Ancient   ROME "), "ancient rome");
   assert.equal(normalize(undefined), "");
 });
 
-test("hash è deterministico e lungo 24 caratteri esadecimali", () => {
-  const a = hash("ciao");
-  assert.equal(a, hash("ciao"));
+test("hash is deterministic and 24 hex characters long", () => {
+  const a = hash("hello");
+  assert.equal(a, hash("hello"));
   assert.match(a, /^[a-f0-9]{24}$/);
-  assert.notEqual(a, hash("ciaoo"));
+  assert.notEqual(a, hash("helloo"));
 });
 
-test("photoHash dipende dai byte del buffer", () => {
+test("photoHash depends on the buffer bytes", () => {
   const a = photoHash(Buffer.from([1, 2, 3]));
   assert.equal(a, photoHash(Buffer.from([1, 2, 3])));
   assert.notEqual(a, photoHash(Buffer.from([1, 2, 4])));
   assert.match(a, /^[a-f0-9]{24}$/);
 });
 
-test("firstPageId è deterministico sullo stesso input", () => {
-  const args = { mode: "photo-guided", photo: "abc123", query: "il motore" };
+test("firstPageId is deterministic on the same input", () => {
+  const args = { mode: "photo-guided", photo: "abc123", query: "the engine" };
   assert.equal(firstPageId(args), firstPageId({ ...args }));
 });
 
-test("firstPageId distingue le modalità a parità di input", () => {
+test("firstPageId tells the modes apart on identical input", () => {
   assert.notEqual(
     firstPageId({ mode: "photo-subject", photo: "abc123" }),
     firstPageId({ mode: "photo-as-is", photo: "abc123" }),
   );
 });
 
-test("firstPageId distingue foto diverse e query diverse", () => {
+test("firstPageId tells different photos and different queries apart", () => {
   assert.notEqual(
     firstPageId({ mode: "photo-subject", photo: "abc123" }),
     firstPageId({ mode: "photo-subject", photo: "def456" }),
   );
   assert.notEqual(
-    firstPageId({ mode: "text", query: "roma" }),
-    firstPageId({ mode: "text", query: "atene" }),
+    firstPageId({ mode: "text", query: "rome" }),
+    firstPageId({ mode: "text", query: "athens" }),
   );
 });
 
-test("firstPageId ignora differenze di case e spazi nella query", () => {
+test("firstPageId ignores case and whitespace differences in the query", () => {
   assert.equal(
-    firstPageId({ mode: "text", query: "L'antica  Roma" }),
-    firstPageId({ mode: "text", query: "l'antica roma" }),
+    firstPageId({ mode: "text", query: "Ancient  Rome" }),
+    firstPageId({ mode: "text", query: "ancient rome" }),
   );
 });
 
-test("childPageId dipende da padre e coordinate arrotondate a 2 decimali", () => {
+test("childPageId depends on the parent and on coordinates rounded to 2 decimals", () => {
   assert.equal(childPageId("p", 0.5, 0.25), childPageId("p", 0.501, 0.2499));
   assert.notEqual(childPageId("p", 0.5, 0.25), childPageId("p", 0.6, 0.25));
   assert.notEqual(childPageId("p", 0.5, 0.25), childPageId("q", 0.5, 0.25));
 });
 
-test("isPageId accetta solo 24 caratteri esadecimali minuscoli", () => {
-  assert.equal(isPageId(hash("qualsiasi cosa")), true);
+test("isPageId accepts only 24 lowercase hex characters", () => {
+  assert.equal(isPageId(hash("anything at all")), true);
   assert.equal(isPageId("a".repeat(24)), true);
-  assert.equal(isPageId("A".repeat(24)), false, "maiuscole non valide");
-  assert.equal(isPageId("a".repeat(23)), false, "troppo corto");
-  assert.equal(isPageId("a".repeat(25)), false, "troppo lungo");
-  assert.equal(isPageId("g".repeat(24)), false, "non esadecimale");
+  assert.equal(isPageId("A".repeat(24)), false, "uppercase is not valid");
+  assert.equal(isPageId("a".repeat(23)), false, "too short");
+  assert.equal(isPageId("a".repeat(25)), false, "too long");
+  assert.equal(isPageId("g".repeat(24)), false, "not hexadecimal");
   assert.equal(isPageId(null), false);
   assert.equal(isPageId(undefined), false);
   assert.equal(isPageId(123), false);

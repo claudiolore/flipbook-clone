@@ -11,8 +11,8 @@
   gap: var(--space-xs);
 }
 
-/* i tre controlli del form condividono una sola altezza di base: un campo da
-   40px accanto a un bottone da 44px è la sfasatura più comune nei form */
+/* the form's three controls share one base height: a 40px field next to a
+   44px button is the most common misalignment in forms */
 .attach,
 .input,
 .submit {
@@ -28,11 +28,11 @@
   padding: var(--space-xs) var(--space-sm);
   border: var(--rule-hairline) solid var(--color-rule);
   border-radius: var(--radius-md);
-  /* icona e testo hanno altezze diverse: line-height: 1 tiene la riga */
+  /* icon and text have different heights: line-height: 1 holds the row */
   line-height: 1;
   cursor: pointer;
   color: var(--color-ink-soft);
-  /* solo transform/opacity si animano: lo scambio di sfondo all'hover è istantaneo */
+  /* only transform/opacity animate: the background swap on hover is instant */
 }
 
 .attach:hover {
@@ -43,8 +43,8 @@
   background: var(--color-accent-soft);
 }
 
-/* il campo file sta subito prima dell'etichetta: quando è disabilitato
-   l'etichetta deve mostrarlo, altrimenti resta un bersaglio che non risponde */
+/* the file field sits right before the label: when it is disabled the label
+   has to show it, otherwise it stays a target that does not answer */
 .fileInput:disabled + .attach {
   opacity: 0.55;
   cursor: not-allowed;

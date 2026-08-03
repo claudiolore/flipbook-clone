@@ -10,13 +10,13 @@ export class PhotoInputError extends Error {
   }
 }
 
-// Ridimensiona la foto nel browser: evita di spedire 12 MB quando bastano 300 KB.
+// Resize the photo in the browser: avoids shipping 12 MB when 300 KB will do.
 export async function fileToPhotoDraft(file: File): Promise<PhotoDraft> {
   if (!(ALLOWED_TYPES as readonly string[]).includes(file.type)) {
-    throw new PhotoInputError("Formato non supportato: usa PNG, JPEG o WebP.");
+    throw new PhotoInputError("Unsupported format: use PNG, JPEG or WebP.");
   }
 
-  // imageOrientation "from-image" applica l'orientamento EXIF delle foto da telefono
+  // imageOrientation "from-image" applies the EXIF orientation of phone photos
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -26,7 +26,7 @@ export async function fileToPhotoDraft(file: File): Promise<PhotoDraft> {
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
-  if (!context) throw new PhotoInputError("Il browser non espone un contesto 2D.");
+  if (!context) throw new PhotoInputError("The browser does not expose a 2D context.");
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
@@ -34,8 +34,8 @@ export async function fileToPhotoDraft(file: File): Promise<PhotoDraft> {
   return {
     dataBase64: dataUrl.split(",")[1],
     mimeType: "image/jpeg",
-    // un'immagine incollata dagli appunti non ha nome file
-    name: file.name || "immagine incollata",
+    // an image pasted from the clipboard has no file name
+    name: file.name || "pasted image",
     previewUrl: dataUrl,
   };
 }

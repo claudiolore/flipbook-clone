@@ -8,7 +8,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  /* clip, non hidden: hidden su html rompe position: sticky nei figli */
+  /* clip, not hidden: hidden on html breaks position: sticky in the children */
   overflow-x: clip;
   background: var(--color-paper);
   color: var(--color-ink);
@@ -41,14 +41,14 @@ input {
 }
 
 :focus-visible {
-  /* il ring non si anima mai: deve comparire istantaneo */
+  /* the ring never animates: it has to appear instantly */
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* I tre primitivi di movimento vivono qui, non nei CSS Module dei singoli
-   componenti: i Module scopano localmente i nomi dei @keyframes, quindi un
-   nome definito in un Module non è raggiungibile da un altro componente. */
+/* The motion primitives live here, not in the individual components' CSS
+   Modules: Modules scope @keyframes names locally, so a name defined in one
+   Module is not reachable from another component. */
 @keyframes page-in {
   from {
     opacity: 0;
@@ -71,8 +71,8 @@ input {
   }
 }
 
-/* Variante silenziosa di "ripple" per prefers-reduced-motion: stessa
-   dissolvenza, senza la scala che la renderebbe un movimento ampio e rapido. */
+/* Quiet variant of "ripple" for prefers-reduced-motion: same fade, without
+   the scale that would make it a wide, fast movement. */
 @keyframes ripple-quiet {
   from {
     opacity: 0.9;

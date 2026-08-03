@@ -50,9 +50,9 @@ export function CommandBar({
             event.target.value = "";
           }}
         />
-        <label className={styles.attach} htmlFor={inputId} title="Carica una foto">
+        <label className={styles.attach} htmlFor={inputId} title="Upload a photo">
           <ClipIcon />
-          <span className={styles.attachLabel}>Foto</span>
+          <span className={styles.attachLabel}>Photo</span>
         </label>
         <input
           className={styles.input}
@@ -65,7 +65,7 @@ export function CommandBar({
           onChange={(event) => onChange(event.target.value)}
         />
         <button className={styles.submit} type="submit" disabled={!canSubmit}>
-          Genera
+          Generate
         </button>
       </div>
     </form>

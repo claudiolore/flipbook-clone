@@ -6,14 +6,14 @@ const A = "a".repeat(24);
 const B = "b".repeat(24);
 const C = "c".repeat(24);
 
-// pagesMeta come lo tiene server.js: id -> { parentId, parentClick, style, ... }
+// pagesMeta as server.js keeps it: id -> { parentId, parentClick, style, ... }
 const META = {
   [A]: { parentId: null, parentClick: null, style: "illustration" },
   [B]: { parentId: A, parentClick: { x: 0.2, y: 0.8 }, style: "illustration" },
   [C]: { parentId: B, parentClick: { x: 0.7, y: 0.1 }, style: "photo" },
 };
 
-test("clipId è deterministico e sensibile a ogni input", () => {
+test("clipId is deterministic and sensitive to every input", () => {
   const base = { fromId: A, toId: B, model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.match(clipId(base), /^[a-f0-9]{24}$/);
   assert.equal(clipId(base), clipId({ ...base }));
@@ -23,17 +23,17 @@ test("clipId è deterministico e sensibile a ogni input", () => {
   assert.notEqual(clipId(base), clipId({ ...base, durationSeconds: 8 }));
 });
 
-test("clipId cambia con la risoluzione: 720p e 1080p non condividono la cache", () => {
+test("clipId changes with the resolution: 720p and 1080p do not share the cache", () => {
   const base = { fromId: A, toId: B, model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.notEqual(clipId(base), clipId({ ...base, resolution: "1080p" }));
 });
 
-test("clipId non è simmetrico: A→B è diverso da B→A", () => {
+test("clipId is not symmetric: A→B differs from B→A", () => {
   const args = { model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.notEqual(clipId({ fromId: A, toId: B, ...args }), clipId({ fromId: B, toId: A, ...args }));
 });
 
-test("tourId dipende dalla catena, dal modello, dalla durata e dalla risoluzione", () => {
+test("tourId depends on the chain, the model, the duration and the resolution", () => {
   const base = { pageIds: [A, B, C], model: "veo-lite", durationSeconds: 4, resolution: "720p" };
   assert.match(tourId(base), /^[a-f0-9]{24}$/);
   assert.equal(tourId(base), tourId({ ...base }));
@@ -42,42 +42,42 @@ test("tourId dipende dalla catena, dal modello, dalla durata e dalla risoluzione
   assert.notEqual(tourId(base), tourId({ ...base, resolution: "1080p" }));
 });
 
-test("validateChain restituisce una transizione per coppia", () => {
+test("validateChain returns one transition per pair", () => {
   const pairs = validateChain([A, B, C], META);
   assert.equal(pairs.length, 2);
   assert.deepEqual(pairs[0], { fromId: A, toId: B, click: { x: 0.2, y: 0.8 }, style: "illustration" });
   assert.deepEqual(pairs[1], { fromId: B, toId: C, click: { x: 0.7, y: 0.1 }, style: "photo" });
 });
 
-test("validateChain rifiuta una catena troppo corta", () => {
+test("validateChain refuses a chain that is too short", () => {
   assert.throws(() => validateChain([A], META), TourError);
   assert.throws(() => validateChain([], META), TourError);
-  assert.throws(() => validateChain("non un array", META), TourError);
+  assert.throws(() => validateChain("not an array", META), TourError);
 });
 
-test("validateChain rifiuta più di MAX_TOUR_PAGES pagine", () => {
+test("validateChain refuses more than MAX_TOUR_PAGES pages", () => {
   const many = Array.from({ length: MAX_TOUR_PAGES + 1 }, () => A);
-  assert.throws(() => validateChain(many, META), /Massimo 20/);
+  assert.throws(() => validateChain(many, META), /At most 20/);
 });
 
-test("validateChain rifiuta id malformati o sconosciuti", () => {
-  assert.throws(() => validateChain([A, "corto"], META), /non valido/);
-  assert.throws(() => validateChain([A, "d".repeat(24)], META), /non trovata/);
+test("validateChain refuses malformed or unknown ids", () => {
+  assert.throws(() => validateChain([A, "short"], META), /Invalid page/);
+  assert.throws(() => validateChain([A, "d".repeat(24)], META), /not found/);
 });
 
-test("validateChain rifiuta pagine che non sono in catena", () => {
-  assert.throws(() => validateChain([A, C], META), /catena continua/);
-  assert.throws(() => validateChain([B, A], META), /catena continua/);
+test("validateChain refuses pages that are not in a chain", () => {
+  assert.throws(() => validateChain([A, C], META), /continuous chain/);
+  assert.throws(() => validateChain([B, A], META), /continuous chain/);
 });
 
-test("validateChain rifiuta un figlio senza coordinate del click", () => {
-  const rotto = { ...META, [B]: { parentId: A, parentClick: null, style: "illustration" } };
-  assert.throws(() => validateChain([A, B], rotto), /coordinate/);
+test("validateChain refuses a child without click coordinates", () => {
+  const broken = { ...META, [B]: { parentId: A, parentClick: null, style: "illustration" } };
+  assert.throws(() => validateChain([A, B], broken), /coordinates/);
 });
 
-test("uno stile diverso da photo ricade su illustration", () => {
-  const strano = { ...META, [B]: { parentId: A, parentClick: { x: 0.5, y: 0.5 }, style: undefined } };
-  assert.equal(validateChain([A, B], strano)[0].style, "illustration");
+test("a style other than photo falls back to illustration", () => {
+  const odd = { ...META, [B]: { parentId: A, parentClick: { x: 0.5, y: 0.5 }, style: undefined } };
+  assert.equal(validateChain([A, B], odd)[0].style, "illustration");
 });
 
 import { armJob, createJob, publicJob, runJob } from "../lib/tour.js";
@@ -87,7 +87,7 @@ const PAIRS = [
   { fromId: B, toId: C, click: { x: 0.7, y: 0.1 }, style: "photo" },
 ];
 
-test("createJob parte con tutte le clip in attesa", () => {
+test("createJob starts with every clip pending", () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
   assert.equal(job.status, "pending");
   assert.equal(job.clips.length, 2);
@@ -96,59 +96,59 @@ test("createJob parte con tutte le clip in attesa", () => {
   assert.equal(job.clips[1].style, "photo");
 });
 
-test("publicJob espone solo ciò che serve al client", () => {
+test("publicJob exposes only what the client needs", () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
-  const vista = publicJob(job);
-  assert.equal(vista.tourId, "t1");
-  assert.equal(vista.status, "pending");
-  assert.deepEqual(Object.keys(vista.clips[0]).sort(), ["error", "index", "status", "url"]);
+  const view = publicJob(job);
+  assert.equal(view.tourId, "t1");
+  assert.equal(view.status, "pending");
+  assert.deepEqual(Object.keys(view.clips[0]).sort(), ["error", "index", "status", "url"]);
 });
 
-test("runJob genera le clip in ordine e chiude il job", async () => {
+test("runJob generates the clips in order and closes the job", async () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
-  const ordine = [];
+  const order = [];
   await runJob(job, async (clip) => {
-    ordine.push(clip.index);
+    order.push(clip.index);
     return `/clips/${clip.index}.mp4`;
   });
-  assert.deepEqual(ordine, [0, 1]);
+  assert.deepEqual(order, [0, 1]);
   assert.equal(job.status, "done");
   assert.deepEqual(job.clips.map((c) => c.status), ["ready", "ready"]);
   assert.equal(job.clips[1].url, "/clips/1.mp4");
 });
 
-test("runJob si ferma alla prima clip fallita e tiene le precedenti", async () => {
+test("runJob stops at the first failed clip and keeps the earlier ones", async () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
   await runJob(job, async (clip) => {
-    if (clip.index === 1) throw new Error("Veo giù");
+    if (clip.index === 1) throw new Error("Veo down");
     return "/clips/0.mp4";
   });
   assert.equal(job.status, "error");
   assert.deepEqual(job.clips.map((c) => c.status), ["ready", "error"]);
   assert.equal(job.clips[0].url, "/clips/0.mp4");
-  assert.equal(job.clips[1].error, "Veo giù");
+  assert.equal(job.clips[1].error, "Veo down");
 });
 
-test("runJob salta le clip già pronte", async () => {
+test("runJob skips the clips already ready", async () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
   job.clips[0].status = "ready";
-  job.clips[0].url = "/clips/gia-c-e.mp4";
-  const generate = [];
+  job.clips[0].url = "/clips/already-there.mp4";
+  const generated = [];
   await runJob(job, async (clip) => {
-    generate.push(clip.index);
+    generated.push(clip.index);
     return "/clips/1.mp4";
   });
-  assert.deepEqual(generate, [1]);
-  assert.equal(job.clips[0].url, "/clips/gia-c-e.mp4");
+  assert.deepEqual(generated, [1]);
+  assert.equal(job.clips[0].url, "/clips/already-there.mp4");
 });
 
-test("armJob ripulisce le clip fallite senza toccare quelle pronte", () => {
+test("armJob clears the failed clips without touching the ready ones", () => {
   const job = createJob({ id: "t1", pairs: PAIRS });
   job.status = "error";
   job.clips[0].status = "ready";
   job.clips[0].url = "/clips/0.mp4";
   job.clips[1].status = "error";
-  job.clips[1].error = "Veo giù";
+  job.clips[1].error = "Veo down";
 
   armJob(job);
 

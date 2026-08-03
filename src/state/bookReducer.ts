@@ -3,7 +3,7 @@ import type { Page, PhotoDraft } from "../types";
 export interface BookState {
   pages: Page[];
   currentIndex: number;
-  /** messaggio da mostrare durante la generazione, null se ferma */
+  /** message to show while generating, null when idle */
   loading: string | null;
   error: string | null;
   photo: PhotoDraft | null;
@@ -43,12 +43,12 @@ export function bookReducer(state: BookState, action: BookAction): BookState {
       return { ...state, loading: action.message, error: null };
 
     case "first-page-loaded":
-      // aprire un tema nuovo tronca tutto quello che c'era prima
+      // opening a new topic truncates everything that came before
       return { ...state, pages: [action.page], currentIndex: 0, loading: null, error: null };
 
     case "child-page-loaded": {
-      // si scava sempre dalla pagina corrente: ciò che veniva dopo non è più
-      // raggiungibile da questa catena e va tagliato
+      // digging always starts from the current page: whatever came after is no
+      // longer reachable from this chain and gets cut
       const pages = [...state.pages.slice(0, state.currentIndex + 1), action.page];
       return { ...state, pages, currentIndex: pages.length - 1, loading: null, error: null };
     }
@@ -80,7 +80,7 @@ export function canStartTour(state: BookState): boolean {
   return state.currentIndex >= 1 && state.loading === null;
 }
 
-/** Gli id da mandare al tour: la catena percorsa fino alla pagina attiva. */
+/** The ids to send to the tour: the chain walked up to the active page. */
 export function chainUpTo(state: BookState): string[] {
   return state.pages.slice(0, state.currentIndex + 1).map((page) => page.id);
 }

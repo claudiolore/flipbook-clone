@@ -29,7 +29,7 @@
   font-size: var(--text-sm);
   white-space: nowrap;
   cursor: pointer;
-  /* solo transform/opacity si animano: lo scambio di sfondo all'hover è istantaneo */
+  /* only transform/opacity animate: the background swap on hover is instant */
 }
 
 .seed:hover {
@@ -68,9 +68,9 @@
     font-size: var(--text-2xl);
   }
 
-  /* il seme più lungo è largo ~211px e sta in un'area che a 320px offre 224px:
-     alleggerire il margine interno gli lascia respiro invece di farlo tagliare
-     da overflow-x: clip */
+  /* the longest seed is ~211px wide and lives in an area that offers 224px at
+     320px: trimming the inner padding gives it room instead of letting
+     overflow-x: clip cut it */
   .empty {
     padding: var(--space-sm);
   }

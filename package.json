@@ -2,7 +2,7 @@
   "name": "infinite-book",
   "version": "1.0.0",
   "private": true,
-  "description": "Browser visivo infinito: l'AI disegna una pagina, clicchi un punto e ci scava dentro",
+  "description": "An endless visual browser: the AI draws a page, you click a point and it digs into it",
   "type": "module",
   "main": "server.js",
   "repository": {

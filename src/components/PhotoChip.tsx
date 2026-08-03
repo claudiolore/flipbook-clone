@@ -26,10 +26,10 @@ export function PhotoChip({ photo, asIs, onRemove, onAsIsChange }: Props) {
         <span className={styles.track} aria-hidden="true">
           <span className={styles.knob} />
         </span>
-        <span className={styles.switchLabel}>usa la foto così com'è</span>
+        <span className={styles.switchLabel}>use the photo as is</span>
       </label>
 
-      <button type="button" className={styles.remove} onClick={onRemove} aria-label="Rimuovi la foto">
+      <button type="button" className={styles.remove} onClick={onRemove} aria-label="Remove the photo">
         <CloseIcon />
       </button>
     </div>

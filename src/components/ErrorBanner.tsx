@@ -11,7 +11,7 @@ export function ErrorBanner({ message, onDismiss }: Props) {
   return (
     <p className={styles.banner} role="alert">
       <span className={styles.text}>{message}</span>
-      <button type="button" className={styles.close} onClick={onDismiss} aria-label="Chiudi">
+      <button type="button" className={styles.close} onClick={onDismiss} aria-label="Close">
         <CloseIcon />
       </button>
     </p>

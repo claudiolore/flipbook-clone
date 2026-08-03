@@ -1,25 +1,25 @@
-# Segreti: la chiave API vive solo qui
+# Secrets: the API key lives only here
 .env
 .env.*
 !.env.example
 
-# Dipendenze e build
+# Dependencies and build output
 node_modules/
 dist/
 *.tsbuildinfo
 
-# Strumenti di sviluppo locali (non fanno parte del progetto)
+# Local development tooling (not part of the project)
 .claude/
 .hallmark/
 .superpowers/
 docs/superpowers/
 
-# Log
+# Logs
 *.log
 npm-debug.log*
 logs/
 
-# Editor e sistema operativo
+# Editors and operating systems
 .vscode/
 .idea/
 *.swp

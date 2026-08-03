@@ -26,7 +26,7 @@ const PAGE_1: Page = {
   imageUrl: "https://example.com/page-1.png",
   parentId: null,
   parentClick: null,
-  initialQuery: "l'antica Roma",
+  initialQuery: "ancient Rome",
   style: "illustration",
   sourcePhoto: null,
   width: 512,
@@ -41,8 +41,8 @@ const PAGE_2: Page = {
   imageUrl: "https://example.com/page-2.png",
 };
 
-// costPerSecondUsd numerico: esercita il ramo di startTourFlow che calcola
-// un prezzo, non quello "prezzo sconosciuto"
+// a numeric costPerSecondUsd: exercises the startTourFlow branch that computes
+// a price, not the "unknown price" one
 const VIDEO_CONFIG: VideoConfig = {
   model: "veo-3.0-fast-generate-001",
   durationSeconds: 4,
@@ -56,7 +56,7 @@ const TOUR_JOB: TourJob = {
   clips: [{ index: 0, status: "ready", url: "/api/asset/clip-0", error: null }],
 };
 
-const PAGE_ALT = "Pagina generata. Clicca un punto per scavarci dentro.";
+const PAGE_ALT = "Generated page. Click a point to dig into it.";
 
 beforeEach(() => {
   createPage.mockReset();
@@ -69,58 +69,58 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Porta l'app in stato "tour possibile": due pagine nella catena. */
+/** Brings the app to the "tour possible" state: two pages in the chain. */
 async function reachTourableState() {
   const user = userEvent.setup();
   createPage.mockResolvedValueOnce(PAGE_1).mockResolvedValueOnce(PAGE_2);
 
   render(<App />);
 
-  await user.type(screen.getByRole("textbox"), "l'antica Roma");
-  await user.click(screen.getByRole("button", { name: "Genera" }));
+  await user.type(screen.getByRole("textbox"), "ancient Rome");
+  await user.click(screen.getByRole("button", { name: "Generate" }));
   const firstImage = await screen.findByAltText(PAGE_ALT);
 
   await user.click(firstImage);
-  // la seconda pagina è caricata quando il bottone Video torna cliccabile
+  // the second page is loaded once the Video button becomes clickable again
   await waitFor(() => expect(screen.getByRole("button", { name: "Video" })).not.toBeDisabled());
   expect(createPage).toHaveBeenCalledTimes(2);
 
   return user;
 }
 
-describe("App - startTourFlow (il cancello sui soldi)", () => {
-  it("la modale mostra il prezzo e tiene il bottone spento finché non risponde", async () => {
+describe("App - startTourFlow (the gate on the money)", () => {
+  it("the dialog shows the price and keeps the button off until it is answered", async () => {
     const user = await reachTourableState();
     fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
 
     await user.click(screen.getByRole("button", { name: "Video" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Genero il video?" });
-    // 1 transizione × 4s × $0.40
-    expect(dialog).toHaveTextContent("1 transizione × 4s ≈ $1.60");
+    const dialog = await screen.findByRole("dialog", { name: "Generate the video?" });
+    // 1 transition × 4s × $0.40
+    expect(dialog).toHaveTextContent("1 transition × 4s ≈ $1.60");
     expect(screen.getByRole("button", { name: "Video" })).toBeDisabled();
     expect(startTour).not.toHaveBeenCalled();
   });
 
-  it("annullare la conferma non avvia il tour e riabilita il bottone", async () => {
+  it("cancelling the confirmation does not start the tour and re-enables the button", async () => {
     const user = await reachTourableState();
     fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
 
     await user.click(screen.getByRole("button", { name: "Video" }));
-    await user.click(await screen.findByRole("button", { name: "Annulla" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(startTour).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole("button", { name: "Video" })).not.toBeDisabled());
   });
 
-  it("confermare avvia il tour esattamente una volta con gli id della catena", async () => {
+  it("confirming starts the tour exactly once with the chain ids", async () => {
     const user = await reachTourableState();
     fetchVideoConfig.mockResolvedValueOnce(VIDEO_CONFIG);
     startTour.mockResolvedValueOnce(TOUR_JOB);
 
     await user.click(screen.getByRole("button", { name: "Video" }));
-    await user.click(await screen.findByRole("button", { name: "Genera il video" }));
+    await user.click(await screen.findByRole("button", { name: "Generate the video" }));
 
     await waitFor(() => expect(startTour).toHaveBeenCalledTimes(1));
     expect(startTour).toHaveBeenCalledWith([PAGE_1.id, PAGE_2.id]);

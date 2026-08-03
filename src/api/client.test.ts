@@ -14,21 +14,21 @@ afterEach(() => {
 });
 
 describe("createPage", () => {
-  it("restituisce la pagina dal corpo della risposta", async () => {
+  it("returns the page out of the response body", async () => {
     const page = { id: "a".repeat(24), imageUrl: "/api/asset/x" };
     vi.stubGlobal("fetch", mockFetch(200, { page }));
-    await expect(createPage({ query: "roma" })).resolves.toEqual(page);
+    await expect(createPage({ query: "rome" })).resolves.toEqual(page);
   });
 
-  it("trasforma un errore del server in ApiError con status e messaggio", async () => {
-    vi.stubGlobal("fetch", mockFetch(410, { error: "uscita dalla memoria" }));
-    const err = await createPage({ query: "roma" }).catch((e) => e);
+  it("turns a server error into an ApiError with status and message", async () => {
+    vi.stubGlobal("fetch", mockFetch(410, { error: "left the memory" }));
+    const err = await createPage({ query: "rome" }).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(410);
-    expect(err.message).toBe("uscita dalla memoria");
+    expect(err.message).toBe("left the memory");
   });
 
-  it("sopravvive a un corpo non-JSON e non lo scambia per successo", async () => {
+  it("survives a non-JSON body and does not mistake it for success", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -39,14 +39,14 @@ describe("createPage", () => {
         },
       } as unknown as Response),
     );
-    const err = await createPage({ query: "roma" }).catch((e) => e);
+    const err = await createPage({ query: "rome" }).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(502);
   });
 });
 
 describe("fetchTour", () => {
-  it("restituisce il job", async () => {
+  it("returns the job", async () => {
     const job = { tourId: "b".repeat(24), status: "running", clips: [] };
     vi.stubGlobal("fetch", mockFetch(200, job));
     await expect(fetchTour("b".repeat(24))).resolves.toEqual(job);

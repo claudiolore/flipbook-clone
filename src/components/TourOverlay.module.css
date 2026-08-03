@@ -6,8 +6,8 @@
   grid-template-rows: minmax(0, 1fr) auto;
   background: var(--color-ink-deep);
   color: var(--color-paper-on-deep);
-  /* l'anello di focus normale su questo fondo scuro sta a 3.49:1 (APCA Lc 24):
-     dentro l'overlay la variabile passa alla variante chiara e sale a 9.36:1 */
+  /* the plain focus ring on this dark background sits at 3.49:1 (APCA Lc 24):
+     inside the overlay the variable switches to the light variant and rises to 9.36:1 */
   --color-focus: var(--color-accent-on-deep);
 }
 
@@ -74,7 +74,7 @@
   border-radius: var(--radius-md);
   background: none;
   color: inherit;
-  /* icona e testo hanno altezze diverse: line-height: 1 tiene la riga */
+  /* icon and text have different heights: line-height: 1 holds the row */
   line-height: 1;
   cursor: pointer;
 }

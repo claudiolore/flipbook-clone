@@ -25,8 +25,8 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // la velocità va riapplicata a ogni sorgente: il load del media element
-  // azzera playbackRate a defaultPlaybackRate, quindi fissiamo anche quello
+  // the speed has to be reapplied on every source: loading the media element
+  // resets playbackRate to defaultPlaybackRate, so we set that one too
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
@@ -35,10 +35,10 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
   }, [state.speed, src]);
 
   const ready = view.kind === "playing";
-  const pronte = state.clips.filter((clip) => clip.status === "ready").length;
+  const readyCount = state.clips.filter((clip) => clip.status === "ready").length;
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Video del percorso">
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Video of the chain">
       <div className={styles.stage}>
         <video
           ref={videoRef}
@@ -49,12 +49,12 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
           playsInline
           autoPlay
           onEnded={onClipEnded}
-          // una clip "pronta" secondo il server ma il cui buffer è uscito dallo
-          // store fallisce il caricamento in silenzio: onEnded non scatta mai,
-          // quindi la segniamo in errore così playbackView lo racconta
+          // a clip the server calls "ready" but whose buffer left the store
+          // fails to load silently: onEnded never fires, so we mark it as an
+          // error and let playbackView tell the story
           onError={onClipBroken}
         />
-        {/* la clip successiva si scalda in un secondo elemento: lo stacco è immediato */}
+        {/* the next clip warms up in a second element: the cut is immediate */}
         <video
           ref={preloadRef}
           className={styles.preload}
@@ -64,7 +64,7 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
         />
         {view.kind !== "playing" ? (
           <p className={styles.status} role="status">
-            {view.kind === "ended" ? "Fine del percorso." : view.message}
+            {view.kind === "ended" ? "End of the chain." : view.message}
           </p>
         ) : null}
       </div>
@@ -72,12 +72,12 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
       <div className={styles.bar}>
         {state.clips.length > 0 ? (
           <span className={styles.progress}>
-            clip {Math.min(state.index + 1, state.clips.length)} di {state.clips.length} · {pronte} pronte
+            clip {Math.min(state.index + 1, state.clips.length)} of {state.clips.length} · {readyCount} ready
           </span>
         ) : null}
 
         <label className={styles.speed}>
-          velocità <span className={styles.speedValue}>{state.speed}×</span>
+          speed <span className={styles.speedValue}>{state.speed}×</span>
           <input
             type="range"
             min={1}
@@ -89,7 +89,7 @@ export function TourOverlay({ state, onClose, onClipEnded, onClipBroken, onSpeed
         </label>
 
         <button type="button" className={styles.close} onClick={onClose}>
-          <CloseIcon /> Chiudi
+          <CloseIcon /> Close
         </button>
       </div>
     </div>

@@ -10,43 +10,43 @@ import {
   promptForChild,
 } from "../lib/prompts.js";
 
-test("firstPagePrompt include stile e soggetto", () => {
-  const p = firstPagePrompt("l'antica Roma");
+test("firstPagePrompt includes the style and the subject", () => {
+  const p = firstPagePrompt("ancient Rome");
   assert.ok(p.includes(STYLE_DESCRIPTION));
-  assert.ok(p.includes("l'antica Roma"));
+  assert.ok(p.includes("ancient Rome"));
 });
 
-test("photoPagePrompt senza query non nomina il lettore", () => {
+test("photoPagePrompt without a query does not name the reader", () => {
   const p = photoPagePrompt(null);
   assert.ok(p.includes(STYLE_DESCRIPTION));
   assert.ok(!p.includes("The reader asked"));
 });
 
-test("photoPagePrompt con query la incorpora", () => {
-  const p = photoPagePrompt("come funziona");
+test("photoPagePrompt with a query embeds it", () => {
+  const p = photoPagePrompt("how does it work");
   assert.ok(p.includes("The reader asked"));
-  assert.ok(p.includes("come funziona"));
+  assert.ok(p.includes("how does it work"));
 });
 
-test("childPagePrompt resta sullo stile illustrato", () => {
+test("childPagePrompt stays on the illustrated style", () => {
   const p = childPagePrompt();
   assert.ok(p.includes(STYLE_DESCRIPTION));
   assert.ok(!p.includes(PHOTO_STYLE_DESCRIPTION));
 });
 
-test("childPhotoPrompt usa lo stile fotografico e chiede il 16:9", () => {
+test("childPhotoPrompt uses the photographic style and asks for 16:9", () => {
   const p = childPhotoPrompt();
   assert.ok(p.includes(PHOTO_STYLE_DESCRIPTION));
   assert.ok(!p.includes(STYLE_DESCRIPTION));
   assert.ok(p.includes("16:9"));
 });
 
-test("entrambi i prompt figli vietano il cerchio rosso in output", () => {
+test("both child prompts forbid the red circle in the output", () => {
   assert.ok(childPagePrompt().includes("Do NOT include the red circle"));
   assert.ok(childPhotoPrompt().includes("Do NOT include the red circle"));
 });
 
-test("promptForChild seleziona il prompt in base allo stile", () => {
+test("promptForChild picks the prompt from the style", () => {
   assert.equal(promptForChild("photo"), childPhotoPrompt());
   assert.equal(promptForChild("illustration"), childPagePrompt());
   assert.equal(promptForChild(undefined), childPagePrompt());
@@ -54,12 +54,12 @@ test("promptForChild seleziona il prompt in base allo stile", () => {
 
 import { PROMPT_VERSION, regionLabel, transitionPrompt } from "../lib/prompts.js";
 
-test("PROMPT_VERSION è una stringa non vuota", () => {
+test("PROMPT_VERSION is a non-empty string", () => {
   assert.equal(typeof PROMPT_VERSION, "string");
   assert.ok(PROMPT_VERSION.length > 0);
 });
 
-test("regionLabel copre i nove settori", () => {
+test("regionLabel covers the nine sectors", () => {
   assert.equal(regionLabel(0.1, 0.1), "upper left");
   assert.equal(regionLabel(0.5, 0.1), "upper centre");
   assert.equal(regionLabel(0.9, 0.1), "upper right");
@@ -71,18 +71,18 @@ test("regionLabel copre i nove settori", () => {
   assert.equal(regionLabel(0.9, 0.9), "lower right");
 });
 
-test("transitionPrompt nomina la regione del click", () => {
+test("transitionPrompt names the region of the click", () => {
   const p = transitionPrompt("illustration", { x: 0.9, y: 0.9 });
   assert.match(p, /lower right/);
   assert.doesNotMatch(p, /upper left/);
 });
 
-test("transitionPrompt usa lo stile giusto", () => {
+test("transitionPrompt uses the right style", () => {
   assert.match(transitionPrompt("illustration", { x: 0.5, y: 0.5 }), /Painting style/);
   assert.match(transitionPrompt("photo", { x: 0.5, y: 0.5 }), /Photographic style/);
 });
 
-test("transitionPrompt chiede un movimento unico, silenzioso e senza marker", () => {
+test("transitionPrompt asks for one silent move with no marker", () => {
   const p = transitionPrompt("illustration", { x: 0.5, y: 0.5 });
   assert.match(p, /no cuts/i);
   assert.match(p, /silent/i);

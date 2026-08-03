@@ -16,7 +16,7 @@ export function ConfirmDialog({
   message,
   hint,
   confirmLabel,
-  cancelLabel = "Annulla",
+  cancelLabel = "Cancel",
   onConfirm,
   onCancel,
 }: Props) {
@@ -31,8 +31,8 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [onCancel]);
 
-  // il fuoco parte da "Annulla": la conferma spende soldi veri, e un Invio
-  // battuto per inerzia non deve poter avviare una generazione a pagamento
+  // focus starts on "Cancel": confirming spends real money, and an Enter hit
+  // out of inertia must not be able to start a paid generation
   useEffect(() => {
     cancelRef.current?.focus();
   }, []);
@@ -40,7 +40,7 @@ export function ConfirmDialog({
   return (
     <div
       className={styles.backdrop}
-      // solo il fondo chiude: un click nato dentro la scheda non deve annullare
+      // only the backdrop closes: a click born inside the card must not cancel
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}

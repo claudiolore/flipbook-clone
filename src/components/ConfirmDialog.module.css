@@ -1,8 +1,8 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  /* sopra l'overlay del video (z-index 10): i due non convivono, ma se un
-     giorno lo facessero la domanda deve stare davanti alla risposta */
+  /* above the video overlay (z-index 10): the two never coexist, but if they
+     ever did the question has to sit in front of the answer */
   z-index: 20;
   display: grid;
   place-items: center;
@@ -85,7 +85,7 @@
   opacity: 0.8;
 }
 
-/* schermi stretti: i due bottoni a piena riga, la conferma per ultima */
+/* narrow screens: both buttons full width, the confirmation last */
 @media (max-width: 414px) {
   .actions {
     flex-direction: column-reverse;
