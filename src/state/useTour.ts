@@ -10,6 +10,7 @@ export interface UseTour {
   start: (pageIds: string[]) => Promise<void>;
   close: () => void;
   clipEnded: () => void;
+  clipGone: () => void;
   setSpeed: (value: number) => void;
 }
 
@@ -88,6 +89,7 @@ export function useTour(): UseTour {
     start,
     close,
     clipEnded: useCallback(() => dispatch({ type: "clip-ended" }), []),
+    clipGone: useCallback(() => dispatch({ type: "gone" }), []),
     setSpeed: useCallback((value: number) => dispatch({ type: "speed", value }), []),
   };
 }

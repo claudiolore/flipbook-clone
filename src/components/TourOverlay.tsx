@@ -7,10 +7,11 @@ interface Props {
   state: TourState;
   onClose: () => void;
   onClipEnded: () => void;
+  onClipGone: () => void;
   onSpeedChange: (value: number) => void;
 }
 
-export function TourOverlay({ state, onClose, onClipEnded, onSpeedChange }: Props) {
+export function TourOverlay({ state, onClose, onClipEnded, onClipGone, onSpeedChange }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const preloadRef = useRef<HTMLVideoElement>(null);
   const view = playbackView(state);
@@ -48,6 +49,9 @@ export function TourOverlay({ state, onClose, onClipEnded, onSpeedChange }: Prop
           playsInline
           autoPlay
           onEnded={onClipEnded}
+          // una clip il cui buffer è uscito dallo store fallisce il caricamento in
+          // silenzio: onEnded non scatta mai e il player resterebbe in attesa per sempre
+          onError={onClipGone}
         />
         {/* la clip successiva si scalda in un secondo elemento: lo stacco è immediato */}
         <video

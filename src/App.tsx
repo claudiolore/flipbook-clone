@@ -179,6 +179,7 @@ export function App() {
           state={tour.state}
           onClose={tour.close}
           onClipEnded={tour.clipEnded}
+          onClipGone={tour.clipGone}
           onSpeedChange={tour.setSpeed}
         />
       ) : null}
